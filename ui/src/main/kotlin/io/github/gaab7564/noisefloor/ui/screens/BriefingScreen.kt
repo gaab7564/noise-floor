@@ -35,7 +35,7 @@ class BriefingScreen(app: App, private val mission: Mission) : Screen(app) {
         goal = Paragraph(text("$key.goal"), Font.STORY, contentWidth)
         val half = (contentWidth - 130) / 2 - 8
         time = Paragraph(app.texts.format("$key.time", mission.timeLimit), Font.SMALL, half)
-        battery = Paragraph(app.texts.format("$key.battery", app.texts.number(mission.battery / 1000.0, 1)), Font.SMALL, half)
+        battery = Paragraph(app.texts.format("briefing.battery.value", app.texts.number(mission.battery / 1000.0, 1)), Font.SMALL, half)
         limitsHeight = 14 + maxOf(time.height, battery.height, TOUCH - 8) + 6
         val top = TOP + goal.height + 4
         map = MapView(mission, left, top, contentWidth, view.height - top - limitsHeight - 4, text("start.label"), text("exit.label"))

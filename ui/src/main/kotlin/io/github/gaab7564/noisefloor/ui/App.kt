@@ -4,8 +4,10 @@ import io.github.gaab7564.noisefloor.core.missions.Missions
 import io.github.gaab7564.noisefloor.core.save.Profile
 import io.github.gaab7564.noisefloor.core.sim.CompiledPlan
 import io.github.gaab7564.noisefloor.core.sim.RunLog
+import io.github.gaab7564.noisefloor.core.story.Ending
+import io.github.gaab7564.noisefloor.core.story.Finale
+import io.github.gaab7564.noisefloor.core.story.Folder
 import io.github.gaab7564.noisefloor.core.story.Job
-import io.github.gaab7564.noisefloor.core.story.Preview
 import io.github.gaab7564.noisefloor.core.story.Scene
 import io.github.gaab7564.noisefloor.core.story.Script
 import io.github.gaab7564.noisefloor.core.text.Language
@@ -16,8 +18,8 @@ import io.github.gaab7564.noisefloor.ui.audio.Track
 import io.github.gaab7564.noisefloor.ui.gfx.Palette
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import io.github.gaab7564.noisefloor.ui.screens.BriefingScreen
+import io.github.gaab7564.noisefloor.ui.screens.FinaleScreen
 import io.github.gaab7564.noisefloor.ui.screens.PlanScreen
-import io.github.gaab7564.noisefloor.ui.screens.PreviewScreen
 import io.github.gaab7564.noisefloor.ui.screens.ReportScreen
 import io.github.gaab7564.noisefloor.ui.screens.StoryScreen
 import io.github.gaab7564.noisefloor.ui.screens.TitleScreen
@@ -149,7 +151,7 @@ class App(val platform: Platform) {
         when (val stage = Script.stages[Script.indexOf(profile.stage)]) {
             is Scene -> show(StoryScreen(this, stage))
             is Job -> enterJob(stage.mission)
-            is Preview -> show(PreviewScreen(this))
+            is Finale -> show(FinaleScreen(this))
         }
     }
 
@@ -173,6 +175,7 @@ class App(val platform: Platform) {
     /** From here on the result is known, so closing the app does not give a second chance. */
     fun committed() {
         profile.line = COMMITTED
+        Folder.onCommit(profile)
         save()
     }
 
@@ -188,6 +191,13 @@ class App(val platform: Platform) {
         profile.line = 0
         save()
         enterStage()
+    }
+
+    /** The end of the story: only the title screen remembers it. */
+    fun finish() {
+        profile.finish(Ending.memory(profile), platform.now())
+        save()
+        title()
     }
 
     private companion object {

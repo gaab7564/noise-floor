@@ -61,9 +61,29 @@ class PlanEditor(val mission: Mission, private val draft: Draft) {
         return insert(Step.Hold(act, 1))
     }
 
-    fun use(): Edit {
-        val device = mission.devices.indexOfFirst { it.cell == currentCell }
-        return if (device < 0) Edit.NOTHING_TO_USE else insert(Step.Use(device))
+    /** The transmission selected on the time line, if there is one. */
+    val transmission: Step.Hold? get() = (steps.getOrNull(selected) as? Step.Hold)?.takeIf { it.act == Act.TRANSMIT }
+
+    /** Changes the selected transmission, or adds one: two in a row can have different powers. */
+    fun transmit(seconds: Int, power: Int): Edit {
+        val step = Step.Hold(Act.TRANSMIT, seconds, power)
+        return if (transmission != null) replace(selected, step) else insert(step)
+    }
+
+    /** The device that USE refers to: that of the step in focus if it asks for a number, or the one at hand. */
+    val deviceAtHand: Int
+        get() = numbered?.device ?: mission.devices.indexOfFirst { it.cell == currentCell }
+
+    /** The step in focus, if it types a number into a device. */
+    val numbered: Step.Use? get() = (steps.getOrNull(focus) as? Step.Use)?.takeIf { mission.devices[it.device].number != null }
+
+    fun use(setting: Int = 0): Edit {
+        val device = deviceAtHand
+        return when {
+            device < 0 -> Edit.NOTHING_TO_USE
+            numbered != null -> replace(focus, Step.Use(device, setting))
+            else -> insert(Step.Use(device, setting))
+        }
     }
 
     /** Moves the target of a step by one cell or changes its duration by one second. */

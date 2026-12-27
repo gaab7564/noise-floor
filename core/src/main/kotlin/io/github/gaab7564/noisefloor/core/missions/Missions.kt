@@ -20,7 +20,18 @@ import io.github.gaab7564.noisefloor.core.sim.Mission
 object Missions {
     const val VARIANTS = 3
 
-    private val builders: List<(variant: Int) -> Mission> = listOf(::mission01)
+    private val builders: List<(variant: Int) -> Mission> = listOf(
+        { Mission01.build(it) },
+        { Mission02.build(it) },
+        { Mission03.build(it) },
+        { Mission04.build(it) },
+        { Mission05.build(it) },
+        { Mission06.build(it) },
+        { Mission07.build(it) },
+        { Mission08.build(it) },
+        { Mission09.build(it) },
+        { Mission10.build(it) },
+    )
 
     val count: Int get() = builders.size
 

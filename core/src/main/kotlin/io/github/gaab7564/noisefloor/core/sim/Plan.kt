@@ -7,17 +7,17 @@ sealed class Step {
     /** Go to [target] by the shortest route. */
     data class Go(val pace: Act, val target: Int) : Step()
 
-    /** Stay where you are and do [act] for some seconds. */
-    data class Hold(val act: Act, val seconds: Int, val milliwatts: Int = 0) : Step()
+    /** Stay where you are and do [act] for some seconds. [setting] is the power of the transmitter in milliwatts. */
+    data class Hold(val act: Act, val seconds: Int, val setting: Int = 0) : Step()
 
-    /** Use the device with index [device]. */
-    data class Use(val device: Int) : Step()
+    /** Use the device with index [device], typing [setting] into it if it asks for a number. */
+    data class Use(val device: Int, val setting: Int = 0) : Step()
 
     /** Compact text form, used by the saved games. */
     fun encode(): String = when (this) {
         is Go -> "G,${pace.name},$target"
-        is Hold -> "H,${act.name},$seconds,$milliwatts"
-        is Use -> "U,$device"
+        is Hold -> "H,${act.name},$seconds,$setting"
+        is Use -> "U,$device,$setting"
     }
 
     companion object {
@@ -26,7 +26,7 @@ sealed class Step {
             return when (parts[0]) {
                 "G" -> Go(Act.valueOf(parts[1]), parts[2].toInt())
                 "H" -> Hold(Act.valueOf(parts[1]), parts[2].toInt(), parts[3].toInt())
-                "U" -> Use(parts[1].toInt())
+                "U" -> Use(parts[1].toInt(), parts.getOrNull(2)?.toInt() ?: 0)
                 else -> throw IllegalArgumentException("unknown step")
             }
         }
@@ -73,10 +73,10 @@ object Strides {
         out += Stride(Act.CREEP, from, to)
     }
 
-    fun use(mission: Mission, device: Int, out: MutableList<Stride>) {
+    fun use(mission: Mission, device: Int, setting: Int, out: MutableList<Stride>) {
         val target = mission.devices[device]
         for (second in 1..target.seconds) {
-            out += Stride(Act.USE, target.cell, target.cell, if (second == target.seconds) device else -1)
+            out += Stride(Act.USE, target.cell, target.cell, if (second == target.seconds) device else -1, setting)
         }
     }
 }
@@ -121,7 +121,6 @@ class CompiledPlan(
             val strides = ArrayList<Stride>()
             val starts = IntArray(steps.size + 1)
             var cell = mission.start
-            var flags = 0
             var issue = PlanIssue.NONE
             var issueStep = -1
 
@@ -136,7 +135,7 @@ class CompiledPlan(
                 starts[index] = strides.size
                 when (step) {
                     is Step.Hold -> repeat(step.seconds) {
-                        strides += Stride(step.act, cell, cell, milliwatts = step.milliwatts)
+                        strides += Stride(step.act, cell, cell, setting = step.setting)
                     }
                     is Step.Go -> {
                         val route = mission.building.route(cell, step.target)
@@ -147,14 +146,8 @@ class CompiledPlan(
                     }
                     is Step.Use -> {
                         val device = mission.devices[step.device]
-                        when {
-                            device.cell != cell -> report(PlanIssue.DEVICE_NOT_HERE, index)
-                            flags and device.needs != device.needs -> report(PlanIssue.DEVICE_LOCKED, index)
-                            else -> {
-                                Strides.use(mission, step.device, strides)
-                                flags = flags or (1 shl device.sets)
-                            }
-                        }
+                        if (device.cell == cell) Strides.use(mission, step.device, step.setting, strides)
+                        else report(PlanIssue.DEVICE_NOT_HERE, index)
                     }
                 }
             }
@@ -162,7 +155,15 @@ class CompiledPlan(
 
             val plan = CompiledPlan(mission, steps.toList(), strides, starts, issue, issueStep)
             if (issue != PlanIssue.NONE) return plan
+            val locked = plan.steps.indices.firstOrNull { isLocked(plan, it) }
+            if (locked != null) return CompiledPlan(mission, plan.steps, strides, starts, PlanIssue.DEVICE_LOCKED, locked)
             return CompiledPlan(mission, plan.steps, strides, starts, overallIssue(plan), -1)
+        }
+
+        /** True if a device is used before what it needs is done. */
+        private fun isLocked(plan: CompiledPlan, step: Int): Boolean {
+            val needs = (plan.steps[step] as? Step.Use)?.let { plan.mission.devices[it.device].needs } ?: return false
+            return plan.timeline[plan.starts[step]].flags and needs != needs
         }
 
         private fun overallIssue(plan: CompiledPlan): PlanIssue {

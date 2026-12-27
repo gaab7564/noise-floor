@@ -1,15 +1,10 @@
 package io.github.gaab7564.noisefloor.ui.screens
 
-import io.github.gaab7564.noisefloor.core.logic.Filter
-import io.github.gaab7564.noisefloor.core.logic.Gate
-import io.github.gaab7564.noisefloor.core.logic.GateKind
-import io.github.gaab7564.noisefloor.core.logic.Latch
-import io.github.gaab7564.noisefloor.core.logic.Node
-import io.github.gaab7564.noisefloor.core.logic.SensorInput
-import io.github.gaab7564.noisefloor.core.logic.Voter
 import io.github.gaab7564.noisefloor.core.physics.Acoustics
 import io.github.gaab7564.noisefloor.core.sim.Act
 import io.github.gaab7564.noisefloor.core.sim.Mission
+import io.github.gaab7564.noisefloor.core.sim.Suit
+import io.github.gaab7564.noisefloor.core.story.Folder
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Button
 import io.github.gaab7564.noisefloor.ui.Paragraph
@@ -30,7 +25,10 @@ abstract class CardPanel(app: App, private val titleKey: String, private val wan
     /** Height without the title and the button. */
     protected abstract val bodyHeight: Int
 
-    private val cardHeight get() = (bodyHeight + 28 + TOUCH + 10).coerceAtMost(view.height - 4)
+    /** Tallest body that fits the screen. */
+    protected val roomForBody get() = view.height - 4 - AROUND_BODY
+
+    private val cardHeight get() = (bodyHeight + AROUND_BODY).coerceAtMost(view.height - 4)
     private val cardTop get() = (view.height - cardHeight) / 2
     protected val bodyTop get() = cardTop + 26
     protected val buttonY get() = cardTop + cardHeight - TOUCH - 6
@@ -53,19 +51,32 @@ abstract class CardPanel(app: App, private val titleKey: String, private val wan
         Font.STORY_BOLD.draw(raster, text(titleKey), cardLeft + 8, cardTop + 3, Palette.GLOW)
         paintBody(raster)
     }
+
+    private companion object {
+        /** Height of the title and of the button. */
+        const val AROUND_BODY = 28 + TOUCH + 10
+    }
 }
 
 /** How loud, how fast and how hungry each action is. */
 class SuitPanel(app: App, private val mission: Mission) : CardPanel(app, "suit.title", 400) {
     private lateinit var caption: Paragraph
     private lateinit var rows: List<List<String>>
+
+    /** What the thermal cameras look at. It matters from the second mission on. */
+    private var shell = ""
     private var columns = IntArray(0)
 
-    override val bodyHeight get() = 18 + rows.size * 15 + 8 + caption.height + 4
+    private val shellHeight get() = if (shell.isEmpty()) 0 else 16
+
+    override val bodyHeight get() = 18 + rows.size * 15 + shellHeight + 8 + caption.height + 4
 
     override fun build() {
         columns = intArrayOf(10, cardWidth * 30 / 100, cardWidth * 58 / 100, cardWidth * 72 / 100)
         caption = Paragraph(text("suit.caption"), Font.SMALL, cardWidth - 20)
+        shell = if (mission.number == 1) "" else {
+            app.texts.format("suit.shell", app.texts.number(Suit.CAPACITY, 0), app.texts.number(Suit.TIME_CONSTANT, 0))
+        }
         rows = Act.entries.filter { it in mission.acts }.map { act ->
             listOf(
                 text("act.${act.name.lowercase()}"),
@@ -86,7 +97,9 @@ class SuitPanel(app: App, private val mission: Mission) : CardPanel(app, "suit.t
                 Font.SMALL.draw(raster, rows[index][column], cardLeft + columns[column], bodyTop + 19 + index * 15, if (column == 0) Palette.LAMP else Palette.CREAM)
             }
         }
-        caption.draw(raster, cardLeft + 10, bodyTop + 24 + rows.size * 15, Palette.MIST)
+        val below = bodyTop + 24 + rows.size * 15
+        Font.SMALL.draw(raster, shell, cardLeft + 10, below, Palette.CREAM)
+        caption.draw(raster, cardLeft + 10, below + shellHeight, Palette.MIST)
     }
 
     private companion object {
@@ -131,12 +144,18 @@ class HintPanel(app: App, private val mission: Mission) : CardPanel(app, "hint.t
 
 /** Pause menu of the planning screen. */
 class MenuPanel(app: App, private val mission: Mission, private val onClear: () -> Unit) : CardPanel(app, "menu.title", 330) {
-    override val bodyHeight get() = 3 * (TOUCH + 4) - TOUCH
+    private var rows = 0
+
+    /** The last row shares its line with the button that closes the card. */
+    override val bodyHeight get() = rows * (TOUCH + 4) - (if (entryCount % 2 == 1) TOUCH else 0)
+
+    private var entryCount = 0
 
     override fun build() {
-        val entries = listOf(
+        val entries = listOfNotNull(
             "menu.hint" to { app.open(HintPanel(app, mission)) },
             "menu.logic" to { app.open(LogicPanel(app, mission)) },
+            if (mission.number >= Folder.FIRST) "menu.folder" to { app.open(FolderScreen(app)) } else null,
             "menu.clear" to {
                 app.close()
                 onClear()
@@ -144,6 +163,8 @@ class MenuPanel(app: App, private val mission: Mission, private val onClear: () 
             "menu.settings" to { app.open(SettingsScreen(app)) },
             "menu.quit" to { app.title() },
         )
+        entryCount = entries.size
+        rows = (entryCount + 1) / 2
         val width = (cardWidth - 16) / 2
         entries.forEachIndexed { index, (key, action) ->
             buttons += Button(
@@ -153,87 +174,4 @@ class MenuPanel(app: App, private val mission: Mission, private val onClear: () 
     }
 
     override fun paintBody(raster: Raster) = Unit
-}
-
-/** The path from the sensors to the siren, drawn with the symbols of the IEC standard. */
-class LogicPanel(app: App, private val mission: Mission) : CardPanel(app, "logic.title", 420) {
-    private val nodes = mission.circuit.nodes
-    private val depth = IntArray(nodes.size)
-    private val row = IntArray(nodes.size)
-    private lateinit var caption: Paragraph
-
-    /** Column width and largest number of nodes in a column. */
-    private var pitch = 0
-    private var tallest = 0
-
-    /** Top of each node, counted from the top of the drawing. */
-    private val tops = IntArray(nodes.size)
-    private var symbols: List<String> = emptyList()
-
-    override val bodyHeight get() = tallest * ROW + caption.height + 14
-
-    override fun build() {
-        nodes.forEachIndexed { index, node ->
-            depth[index] = node.inputs.maxOfOrNull { depth[it] + 1 } ?: 0
-            row[index] = (0 until index).count { depth[it] == depth[index] }
-        }
-        tallest = (0..depth.max()).maxOf { level -> depth.count { it == level } }
-        pitch = (cardWidth - 120) / depth.max().coerceAtLeast(1)
-        for (index in nodes.indices) {
-            val inColumn = depth.count { it == depth[index] }
-            tops[index] = 6 + (tallest - inColumn) * ROW / 2 + row[index] * ROW
-        }
-        symbols = nodes.map { symbol(it) }
-        caption = Paragraph(text("logic.or"), Font.SMALL, cardWidth - 24)
-    }
-
-    private fun nodeX(index: Int) = cardLeft + 20 + depth[index] * pitch
-
-    private fun nodeY(index: Int) = bodyTop + tops[index]
-
-    override fun paintBody(raster: Raster) {
-        for (index in nodes.indices) {
-            val inputs = nodes[index].inputs
-            for (port in inputs.indices) wire(raster, inputs[port], index, port, inputs.size)
-        }
-        for (index in nodes.indices) {
-            raster.fillRect(nodeX(index), nodeY(index), BOX, BOX, Palette.NIGHT)
-            raster.frame(nodeX(index), nodeY(index), BOX, BOX, Palette.GLOW)
-            Font.SMALL.drawCentered(raster, symbols[index], nodeX(index), nodeY(index) + 7, BOX, Palette.GLOW)
-        }
-        val last = nodes.size - 1
-        val y = nodeY(last) + BOX / 2
-        raster.horizontal(nodeX(last) + BOX, y, 18, Palette.AURORA)
-        Font.SMALL.draw(raster, text("logic.alarm"), nodeX(last) + BOX + 22, y - 6, Palette.LAMP)
-        caption.draw(raster, cardLeft + 12, bodyTop + tallest * ROW + 10, Palette.CREAM)
-    }
-
-    private fun wire(raster: Raster, from: Int, to: Int, port: Int, ports: Int) {
-        val x0 = nodeX(from) + BOX
-        val y0 = nodeY(from) + BOX / 2
-        val x1 = nodeX(to)
-        val y1 = nodeY(to) + (port + 1) * BOX / (ports + 1)
-        val middle = (x0 + x1) / 2
-        raster.line(x0, y0, middle, y0, Palette.AURORA)
-        raster.line(middle, y0, middle, y1, Palette.AURORA)
-        raster.line(middle, y1, x1, y1, Palette.AURORA)
-    }
-
-    private fun symbol(node: Node): String = when (node) {
-        is SensorInput -> mission.sensors[node.sensor].id
-        is Gate -> when (node.kind) {
-            GateKind.AND -> "&"
-            GateKind.OR -> "≥1"
-            GateKind.XOR -> "=1"
-            GateKind.NOT -> "1"
-        }
-        is Voter -> "≥${node.needed}"
-        is Latch -> "SR"
-        is Filter -> "RC"
-    }
-
-    private companion object {
-        const val BOX = 26
-        const val ROW = 34
-    }
 }

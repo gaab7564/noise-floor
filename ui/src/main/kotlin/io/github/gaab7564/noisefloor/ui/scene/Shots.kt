@@ -13,83 +13,35 @@ import kotlin.math.sin
  * are cut off, so nothing important may be near them.
  */
 class ShotPainter(private val width: Int, private val height: Int) {
-    private val lake by lazy { Landscape(width, height, Hour.NOON, aurora = 0f) }
+    private val outdoors by lazy { Outdoors(width, height, beat) }
+    private val interiors by lazy { Interiors(beat) }
     private val window by lazy { Landscape(150, 150, Hour.NIGHT, aurora = 1f) }
 
-    private var speaker = Speaker.TOVE
-    private var talking = false
-    private var time = 0f
-
-    /** Number of the current drawing: the figures move twelve times a second, not sixty. */
-    private var drawing = 0
+    private val beat = Beat()
+    private val time get() = beat.time
+    private val drawing get() = beat.drawing
 
     /** Draws a shot at the origin of the current window. [talks] makes the speaker move. */
     fun draw(raster: Raster, shot: Shot, clock: Float, who: Speaker, talks: Boolean) {
-        speaker = who
-        talking = talks
-        drawing = (clock * Sky.DRAWINGS_PER_SECOND).toInt()
-        time = drawing / Sky.DRAWINGS_PER_SECOND
-        if (shot == Shot.LAKE) {
-            lake(raster)
-            return
+        beat.update(clock, who, talks)
+        when (shot) {
+            Shot.LAKE -> return outdoors.lake(raster, shot)
+            Shot.CHOIR, Shot.STREET, Shot.FIREWORKS -> return outdoors.street(raster, shot)
+            Shot.FENCE -> return outdoors.fence(raster, shot)
+            else -> Unit
         }
         raster.shift((width - FRAME_WIDTH) / 2, (height - FRAME_HEIGHT) / 2)
         when (shot) {
             Shot.BENCH -> bench(raster)
             Shot.RUNNER -> runner(raster)
+            Shot.EYES -> eyes(raster)
+            Shot.PAPER -> paper(raster)
+            Shot.CRADLE -> interiors.cradle(raster)
+            Shot.DESK -> interiors.desk(raster)
+            Shot.WINDOW -> interiors.window(raster)
             else -> resistor(raster)
         }
         raster.shift(-(width - FRAME_WIDTH) / 2, -(height - FRAME_HEIGHT) / 2)
-    }
-
-    // The frozen lake at noon, two people seen from behind.
-
-    private fun lake(raster: Raster) {
-        lake.update(time)
-        lake.draw(raster, time, drift = 6f * sin(time * 0.05f))
-        val x = width / 2
-        val y = height - 62
-        raster.polygon(BANK, x - 192, height - 60, Palette.HAZE)
-        raster.polygon(BANK, x - 192, height - 56, Palette.MIST)
-        raster.polygon(BANK, x - 192, height - 44, Palette.HAZE)
-        raster.polygon(BANK, x - 192, height - 30, Palette.DUSK)
-        coat(raster, x - 58, y)
-        suitFromBehind(raster, x + 22, y + 2)
-        breath(raster, x - 47, y - 78)
-    }
-
-    /** Tove from behind: hat, long coat, hands in the pockets. */
-    private fun coat(raster: Raster, x: Int, ground: Int) {
-        val sway = if (talking && speaker == Speaker.TOVE && drawing % 8 < 4) 1 else 0
-        lit(raster, COAT, x, ground, Palette.NIGHT, Palette.LAMP)
-        raster.polygon(COAT_FOLD, x, ground, Palette.INK)
-        raster.fillRect(x - 9, ground, 7, 6, Palette.INK)
-        raster.fillRect(x + 3, ground, 7, 6, Palette.INK)
-        lit(raster, WOOL_HAT, x + sway, ground, Palette.BERRY, Palette.BLUSH)
-        raster.polygon(HAT_EDGE, x + sway, ground, Palette.WINE)
-        raster.polygon(SCARF, x, ground, Palette.WINE)
-    }
-
-    private fun suitFromBehind(raster: Raster, x: Int, ground: Int) {
-        val turn = if (talking && speaker == Speaker.YLVA && drawing % 10 < 5) 1 else 0
-        lit(raster, SUIT_LEGS, x, ground, Palette.INK, Palette.LAMP)
-        lit(raster, SUIT_BODY, x, ground, Palette.NIGHT, Palette.LAMP)
-        raster.fillRect(x - 7, ground - 62, 14, 21, Palette.INDIGO)
-        raster.fillRect(x - 7, ground - 62, 14, 1, Palette.HAZE)
-        raster.fillRect(x - 4, ground - 57, 5, 2, Palette.AURORA)
-        raster.fillRect(x - 11, ground - 38, 22, 2, Palette.DUSK)
-        lit(raster, HOOD, x + turn, ground, Palette.NIGHT, Palette.LAMP)
-        // The visor wraps around the side of the head: a sliver of it shows even from behind.
-        raster.fillRect(x + 8 + turn, ground - 82, 2, 6, Palette.SODIUM)
-        raster.fillRect(x + 8 + turn, ground - 82, 2, 2, Palette.LAMP)
-    }
-
-    /** Warm air in the cold. */
-    private fun breath(raster: Raster, x: Int, y: Int) {
-        val age = time % 2.8f / 1.5f
-        if (age >= 1f) return
-        val radius = 3 + (age * 7).toInt()
-        raster.puff(x + radius + (age * 14).toInt(), y - (age * 8).toInt(), radius * 3 / 2, radius, Palette.CREAM, (14 * (1 - age)).toInt())
     }
 
     // The workshop: Tove at her bench under the lamp.
@@ -101,7 +53,7 @@ class ShotPainter(private val width: Int, private val height: Int) {
         warmWall(raster, from = 150)
         lampLight(raster, 262, 96, spread = 88, floor = 214)
 
-        val nod = if (talking && speaker == Speaker.TOVE) SHAKE[drawing / 2 % 6] else 0
+        val nod = if (beat.talks(Speaker.TOVE)) SHAKE[drawing / 2 % 6] else 0
         lit(raster, CARDIGAN, 0, 0, Palette.INDIGO, Palette.LAMP, dx = 2, dy = 0)
         raster.polygon(CARDIGAN_SHADE, 0, 0, Palette.NIGHT)
         profile(raster, 158, 98 + nod)
@@ -180,15 +132,6 @@ class ShotPainter(private val width: Int, private val height: Int) {
         }
     }
 
-    /** A cone of light made of two dithered layers, brighter near the lamp. */
-    private fun lampLight(raster: Raster, x: Int, y: Int, spread: Int, floor: Int) {
-        for (row in y until floor) {
-            val half = 14 + (row - y) * spread / (floor - y)
-            raster.ditherRect(x - half, row, half * 2, 1, Palette.EMBER, 5)
-            raster.ditherRect(x - half * 2 / 3, row, half * 4 / 3, 1, Palette.SODIUM, 3)
-        }
-    }
-
     private fun lamp(raster: Raster, x: Int, y: Int) {
         raster.line(x + 6, y - 14, x + 52, y - 44, Palette.HAZE)
         raster.line(x + 6, y - 13, x + 52, y - 43, Palette.INK)
@@ -215,14 +158,14 @@ class ShotPainter(private val width: Int, private val height: Int) {
         raster.fillRect(x + 8, y - 8, 10, 8, Palette.INK)
         raster.fillRect(x + 9, y - 7, 8, 6, Palette.LAMP)
         raster.fillRect(x + 11, y - 7, 3, 6, Palette.CREAM)
-        if (talking && speaker == Speaker.TOVE && drawing % 4 < 2) raster.fillRect(x + 14, y + 13, 6, 2, Palette.INK)
+        if (beat.talks(Speaker.TOVE) && drawing % 4 < 2) raster.fillRect(x + 14, y + 13, 6, 2, Palette.INK)
         else raster.fillRect(x + 15, y + 13, 5, 1, Palette.RUST)
         raster.set(x - 5, y + 9, Palette.CREAM)
     }
 
     /** The arm on the bench and the screwdriver, drawn over the edge of the table. */
     private fun forearm(raster: Raster) {
-        val twist = if (talking) 0 else drawing / 3 % 3 - 1
+        val twist = if (beat.isTalking) 0 else drawing / 3 % 3 - 1
         lit(raster, SLEEVE, 0, 0, Palette.INDIGO, Palette.LAMP, dx = 0, dy = -2)
         raster.polygon(HAND, 0, twist, Palette.EMBER)
         raster.polygon(HAND_LIGHT, 0, twist, Palette.LAMP)
@@ -272,7 +215,7 @@ class ShotPainter(private val width: Int, private val height: Int) {
         workshopWindow(raster, 26, 26, 130, 130)
         shelf(raster, 250, 92)
         warmWall(raster, from = 200)
-        val tilt = if (talking && speaker == Speaker.YLVA) NOD[drawing / 3 % 6] else 0
+        val tilt = if (beat.talks(Speaker.YLVA)) NOD[drawing / 3 % 6] else 0
         bust(raster, 214, 40, tilt)
     }
 
@@ -321,6 +264,39 @@ class ShotPainter(private val width: Int, private val height: Int) {
         raster.fillRect(x + 19 + tilt, y + 77, 9, 3, Palette.LAMP)
     }
 
+    /** The visor is up. It happens only when something has been said that needs it. */
+    private fun eyes(raster: Raster) {
+        raster.fillRect(0, 0, 384, 288, Palette.NIGHT)
+        for (level in 1..6) raster.ditherRect(192 + level * 28, 0, 384, 288, Palette.RUST, level)
+        CloseUp.draw(raster, 192, 144, drawing, light = Palette.LAMP)
+    }
+
+    /** A page from the folder under the lamp. */
+    private fun paper(raster: Raster) {
+        raster.fillRect(0, 0, 384, 288, Palette.RUST)
+        for (board in 0 until 17) raster.horizontal(0, board * 17, 384, Palette.INK)
+        lampLight(raster, 230, 0, spread = 170, floor = 288)
+        raster.polygon(PAGE, 5, 6, Palette.INK)
+        raster.polygon(PAGE, 0, 0, Palette.CREAM)
+        raster.polygon(PAGE_SHADE, 0, 0, Palette.LAMP)
+        for (row in 0 until 11) {
+            val x = 156 + row
+            val y = 62 + row * 17
+            if (row == 0) raster.fillRect(x, y - 6, 92, 7, Palette.INK) else if (row != 2) {
+                raster.fillRect(x, y, 40 + (Noise.at(row, 91) * 34).toInt(), 2, Palette.HAZE)
+                raster.fillRect(x + 104, y, 12 + (Noise.at(row, 92) * 22).toInt(), 3, Palette.INDIGO)
+            }
+        }
+        raster.circle(280, 214, 19, Palette.BERRY)
+        raster.circle(280, 214, 18, Palette.BERRY)
+        raster.line(268, 220, 292, 207, Palette.BERRY)
+        raster.line(268, 221, 292, 208, Palette.BERRY)
+        val touch = if (beat.talks(Speaker.YLVA)) drawing / 6 % 2 else 0
+        lit(raster, GLOVE, 12, 20 + touch, Palette.NIGHT, Palette.LAMP, dx = 1, dy = -2)
+        raster.polygon(GLOVE_THUMB, 12, 20 + touch, Palette.INDIGO)
+        for (finger in 0..2) raster.line(78 + finger * 6, 196 + touch + finger * 13, 116, 190 + touch + finger * 13, Palette.INK)
+    }
+
     // The box on the bench.
 
     private fun resistor(raster: Raster) {
@@ -341,7 +317,7 @@ class ShotPainter(private val width: Int, private val height: Int) {
         raster.fillRect(194, 206, 22, 12, Palette.SODIUM)
         raster.fillRect(196, 208, 18, 3, Palette.LAMP)
 
-        val touch = if (talking && speaker == Speaker.YLVA) drawing / 6 % 2 else 0
+        val touch = if (beat.talks(Speaker.YLVA)) drawing / 6 % 2 else 0
         lit(raster, GLOVE, touch * 2, 0, Palette.NIGHT, Palette.LAMP, dx = 1, dy = -2)
         raster.polygon(GLOVE_THUMB, touch * 2, 0, Palette.INDIGO)
         for (finger in 0..2) raster.line(66 + finger * 6 + touch * 2, 176 + finger * 13, 104 + touch * 2, 170 + finger * 13, Palette.INK)
@@ -374,12 +350,6 @@ class ShotPainter(private val width: Int, private val height: Int) {
         Font.STORY_BOLD.draw(raster, "1 Ω", x - 13, y + 14, Palette.INK)
     }
 
-    /** A shape with a lit edge: the light is the same shape shifted by a pixel or two. */
-    private fun lit(raster: Raster, shape: IntArray, x: Int, y: Int, color: Int, light: Int, dx: Int = -1, dy: Int = -1) {
-        raster.polygon(shape, x + dx, y + dy, light)
-        raster.polygon(shape, x, y, color)
-    }
-
     companion object {
         const val FRAME_WIDTH = 384
         const val FRAME_HEIGHT = 288
@@ -406,20 +376,9 @@ class ShotPainter(private val width: Int, private val height: Int) {
 
         private val STAR_ARM = IntArray(6)
 
-        // Figures seen from behind, relative to the middle of the feet.
-        private val BANK = intArrayOf(0, 14, 40, 6, 96, 2, 170, 0, 250, 3, 320, 9, 384, 18, 384, 80, 0, 80)
         /** Rows by which the head moves while speaking. */
         private val SHAKE = intArrayOf(0, 1, 1, 0, -1, 0)
         private val NOD = intArrayOf(0, 0, 1, 2, 2, 1)
-
-        private val COAT = intArrayOf(-8, -66, 8, -66, 15, -58, 18, -40, 21, 0, -21, 0, -18, -40, -15, -58)
-        private val COAT_FOLD = intArrayOf(1, -44, 4, 0, -1, 0)
-        private val WOOL_HAT = intArrayOf(-9, -74, -10, -84, -6, -91, 0, -94, 6, -91, 10, -84, 9, -74)
-        private val HAT_EDGE = intArrayOf(-10, -78, 10, -78, 10, -73, -10, -73)
-        private val SCARF = intArrayOf(-9, -73, 9, -73, 11, -64, -11, -64)
-        private val SUIT_LEGS = intArrayOf(-11, -40, 11, -40, 12, 0, 3, 0, 1, -32, -1, -32, -3, 0, -12, 0)
-        private val SUIT_BODY = intArrayOf(-7, -72, 7, -72, 15, -67, 19, -48, 20, -32, 15, -31, 12, -50, 11, -36, -11, -36, -12, -50, -15, -31, -20, -32, -19, -48, -15, -67)
-        private val HOOD = intArrayOf(-7, -72, -10, -79, -9, -87, -5, -92, 1, -94, 7, -91, 10, -85, 9, -77, 6, -72)
 
         // Tove at the bench, in frame coordinates; the face is relative to its own middle.
         private val CARDIGAN = intArrayOf(120, 134, 142, 126, 160, 132, 172, 150, 178, 186, 180, 214, 82, 214, 86, 176, 98, 148)
@@ -448,6 +407,9 @@ class ShotPainter(private val width: Int, private val height: Int) {
         private val VISOR_LOW = intArrayOf(-57, 84, -10, 92, 38, 80, 38, 86, 26, 100, -8, 105, -46, 102, -57, 90)
         private val VISOR_HIGH = intArrayOf(-56, 58, -48, 53, -8, 51, 28, 57, 34, 61, -8, 56, -50, 59)
         private val REFLECTION = intArrayOf(-46, 66, -24, 64, -16, 96, -36, 97)
+
+        private val PAGE = intArrayOf(138, 40, 318, 28, 334, 262, 150, 272)
+        private val PAGE_SHADE = intArrayOf(300, 29, 318, 28, 334, 262, 314, 263)
 
         // The box, in frame coordinates.
         private val BOX_SHADOW = intArrayOf(104, 226, 330, 200, 340, 240, 130, 252)

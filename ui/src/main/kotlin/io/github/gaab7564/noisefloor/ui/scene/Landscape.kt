@@ -15,7 +15,7 @@ class Landscape(private val width: Int, private val height: Int, private val hou
     private val sky = Sky(width, horizon, hour, aurora)
     private val mountains = Raster(width + 60, horizon)
     private val city = Raster(width + 90, horizon + 4)
-    private val noon = hour == Hour.NOON
+    private val noon = hour != Hour.NIGHT
 
     init {
         paintMountains()

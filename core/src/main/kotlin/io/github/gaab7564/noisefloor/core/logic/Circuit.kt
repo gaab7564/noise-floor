@@ -20,18 +20,20 @@ class SensorInput(val sensor: Int) : Node() {
     override fun evaluate(values: BooleanArray, state: RunState): Boolean = error("written by the engine")
 }
 
-enum class GateKind { AND, OR, XOR, NOT }
+enum class GateKind {
+    AND, OR, XOR, NOT;
+
+    /** Output when [high] inputs out of [of] are high. */
+    fun output(high: Int, of: Int): Boolean = when (this) {
+        AND -> high == of
+        OR -> high > 0
+        XOR -> high % 2 == 1
+        NOT -> high == 0
+    }
+}
 
 class Gate(val kind: GateKind, override vararg val inputs: Int) : Node() {
-    override fun evaluate(values: BooleanArray, state: RunState): Boolean {
-        val high = inputs.countHigh(values)
-        return when (kind) {
-            GateKind.AND -> high == inputs.size
-            GateKind.OR -> high > 0
-            GateKind.XOR -> high % 2 == 1
-            GateKind.NOT -> high == 0
-        }
-    }
+    override fun evaluate(values: BooleanArray, state: RunState): Boolean = kind.output(inputs.countHigh(values), inputs.size)
 }
 
 /** High when at least [needed] inputs are high. */
@@ -58,6 +60,8 @@ class Filter(val slot: Int, input: Int, val timeConstant: Double, val level: Dou
         state.analog[slot] = target + (state.analog[slot] - target) * keep
         return state.analog[slot] >= level
     }
+
+    fun guarded(seconds: Double) = Filter(slot, inputs[0], timeConstant, 1 - (1 - level) * exp(seconds / timeConstant))
 }
 
 /** The path from the sensors to the siren. The last node is the alarm. */
@@ -73,6 +77,17 @@ class Circuit(val nodes: List<Node>) {
             values[index] = if (node is SensorInput) tripped[node.sensor] else node.evaluate(values, state)
         }
         return values[nodes.size - 1]
+    }
+
+    /** The same circuit with filters that fill up [seconds] earlier. */
+    fun guarded(seconds: Double): Circuit =
+        if (seconds == 0.0) this else Circuit(nodes.map { if (it is Filter) it.guarded(seconds) else it })
+
+    /** False for a sensor that only drives something else, like a machine. */
+    fun reachesAlarm(sensor: Int): Boolean {
+        val reached = BooleanArray(nodes.size)
+        nodes.forEachIndexed { index, node -> reached[index] = (node as? SensorInput)?.sensor == sensor || node.inputs.any { reached[it] } }
+        return reached.last()
     }
 
     companion object {

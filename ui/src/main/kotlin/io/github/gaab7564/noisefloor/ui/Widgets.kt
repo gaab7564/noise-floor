@@ -69,6 +69,16 @@ class Button(
     }
 }
 
+/** Widths of the buttons of a row: all equal, unless a label under its icon needs more than its share. */
+fun shareWidth(total: Int, labels: List<String>): IntArray {
+    val equal = total / labels.size
+    val needs = labels.map { Font.TINY.width(it) + 2 }
+    if (needs.all { it <= equal }) return IntArray(labels.size) { equal }
+    val widths = IntArray(labels.size) { maxOf(TOUCH, needs[it]) }
+    val spare = (total - widths.sum()) / labels.size
+    return IntArray(labels.size) { widths[it] + spare }
+}
+
 /** Text broken into lines that fit a given width. Built once, drawn many times. */
 class Paragraph(val text: String, val font: Font, val width: Int, private val leading: Int = 0) {
     private val starts: IntArray
@@ -83,7 +93,8 @@ class Paragraph(val text: String, val font: Font, val width: Int, private val le
             val hardEnd = text.indexOf('\n', start).let { if (it < 0) text.length else it }
             var end = hardEnd
             if (end - start > limit) {
-                val space = text.lastIndexOf(' ', start + limit)
+                var space = text.lastIndexOf(' ', start + limit)
+                if (space > start && isBeforeUnit(space)) space = text.lastIndexOf(' ', space - 1)
                 end = if (space > start) space else start + limit
             }
             from += start
@@ -93,6 +104,14 @@ class Paragraph(val text: String, val font: Font, val width: Int, private val le
         }
         starts = from.toIntArray()
         ends = to.toIntArray()
+    }
+
+    /** A number and its unit stay on the same line. */
+    private fun isBeforeUnit(space: Int): Boolean {
+        if (!text[space - 1].isDigit()) return false
+        var end = space + 1
+        while (end < text.length && text[end] !in " \n.,;:)") end++
+        return text.substring(space + 1, end) in UNITS
     }
 
     val lines: Int get() = starts.size
@@ -117,6 +136,10 @@ class Paragraph(val text: String, val font: Font, val width: Int, private val le
             val shift = (width - (ends[line] - starts[line]) * font.advance) / 2
             font.draw(raster, text, x + shift, y + line * lineHeight, color, starts[line], ends[line])
         }
+    }
+
+    private companion object {
+        val UNITS = setOf("s", "min", "h", "m", "km", "dB", "K", "°C", "W", "kW", "mW", "mW/m²", "V", "A", "J", "kJ", "J/K", "Ω", "MHz", "Mbit", "%", "kg", "g", "cm")
     }
 }
 

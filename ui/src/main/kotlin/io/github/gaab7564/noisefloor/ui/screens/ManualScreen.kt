@@ -8,55 +8,18 @@ import io.github.gaab7564.noisefloor.ui.Skins
 import io.github.gaab7564.noisefloor.ui.TOUCH
 import io.github.gaab7564.noisefloor.ui.Touch
 import io.github.gaab7564.noisefloor.ui.gfx.Font
-import io.github.gaab7564.noisefloor.ui.gfx.Fraction
-import io.github.gaab7564.noisefloor.ui.gfx.MathBox
 import io.github.gaab7564.noisefloor.ui.gfx.Palette
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
-import io.github.gaab7564.noisefloor.ui.gfx.Root
-import io.github.gaab7564.noisefloor.ui.gfx.Script
-import io.github.gaab7564.noisefloor.ui.gfx.Sequence
-import io.github.gaab7564.noisefloor.ui.gfx.Symbol
 
-/** A page of the manual. [mission] is the first mission that needs it. */
-class ManualPage(val id: String, val mission: Int, val formulas: List<MathBox>)
-
-object Manual {
-    private fun small(text: String) = Symbol(text, Font.SMALL)
-
-    private fun square(letter: String) = Script(Symbol(letter), above = small("2"))
-
-    private val pages = listOf(
-        ManualPage(
-            "plan", 1,
-            listOf(
-                Sequence(Symbol("r = "), Root(Sequence(square("Δx"), Symbol(" + "), square("Δy")))),
-                Symbol("E = ΣPΔt"),
-            ),
-        ),
-        ManualPage(
-            "sound", 1,
-            listOf(
-                Sequence(
-                    Symbol("L = "), Script(Symbol("L"), below = small("1")), Symbol(" − 20·log "),
-                    Fraction(Symbol("r"), Symbol("1 m")), Symbol(" − ΣA"),
-                ),
-                Sequence(
-                    Symbol("r = 10"),
-                    Script(small(""), above = Sequence(small("(L₁−ΣA−L)/20"))),
-                    Symbol(" m"),
-                ),
-            ),
-        ),
-    )
-
-    fun pagesFor(mission: Int): List<ManualPage> = pages.filter { it.mission <= mission }
-}
-
+/** The manual: a list of pages on the left, the open one on the right. */
 class ManualScreen(app: App) : Screen(app) {
     private class Section(val heading: String, val words: Paragraph, val y: Int)
 
-    private val pages = Manual.pagesFor(app.profile.mission)
-    private var open = pages.indexOfFirst { it.id !in app.profile.pagesRead }.coerceAtLeast(0)
+    private val pages = Manual.pagesFor(app.profile.mission).asReversed()
+    private var open = pages.indexOfLast { it.id !in app.profile.pagesRead }.coerceAtLeast(0)
+
+    /** First page shown in the list. */
+    private var first = open
     private val scroll = Scroll()
     private val sections = ArrayList<Section>()
     private var title = ""
@@ -69,14 +32,7 @@ class ManualScreen(app: App) : Screen(app) {
         if (app.profile.pagesRead.add(page.id)) app.save()
 
         val listWidth = if (view.safeWidth < 480) 104 else 150
-        pages.forEachIndexed { index, entry ->
-            val name = Font.SMALL.let { font -> text("page.${entry.id}.title").take((listWidth - 8) / font.advance) }
-            buttons += Button(view.safeLeft + 4, 6 + index * (TOUCH + 3), listWidth, TOUCH, name, isSelected = { index == open }) {
-                open = index
-                scroll.toStart()
-                rebuild()
-            }
-        }
+        layoutList(listWidth)
         buttons += Button(view.safeLeft + 4, view.height - TOUCH - 6, listWidth, TOUCH, text("common.close"), skin = Skins.MAIN) { app.close() }
 
         left = view.safeLeft + listWidth + 16
@@ -93,10 +49,36 @@ class ManualScreen(app: App) : Screen(app) {
         scroll.resize(content = y, window = view.height - 8)
     }
 
+    /** The newest pages come first. If they do not all fit, two arrows turn the list. */
+    private fun layoutList(width: Int) {
+        val rows = (view.height - TOUCH - 15) / (TOUCH + 3)
+        val shown = if (pages.size <= rows) rows else rows - 1
+        first = first.coerceIn(0, (pages.size - 1) / shown * shown) / shown * shown
+        for (index in first until minOf(first + shown, pages.size)) {
+            val name = text("page.${pages[index].id}.title")
+            val font = if (Font.SMALL.width(name) <= width - 8) Font.SMALL else Font.TINY
+            buttons += Button(view.safeLeft + 4, 6 + (index - first) * (TOUCH + 3), width, TOUCH, name, font = font, isSelected = { index == open }) {
+                open = index
+                scroll.toStart()
+                rebuild()
+            }
+        }
+        if (pages.size <= rows) return
+        val y = 6 + shown * (TOUCH + 3)
+        buttons += Button(view.safeLeft + 4, y, width / 2 - 1, TOUCH, "▲", isEnabled = { first > 0 }) { turn(-shown) }
+        buttons += Button(view.safeLeft + 5 + width / 2, y, width / 2 - 1, TOUCH, "▼", isEnabled = { first + shown < pages.size }) { turn(shown) }
+    }
+
+    private fun turn(by: Int) {
+        first += by
+        rebuild()
+    }
+
     /** Pages nobody has opened yet carry the same light as the button that leads here. */
     override fun paintOver(raster: Raster) {
-        for (index in pages.indices) {
-            val button = buttons[index]
+        for (index in first until pages.size) {
+            val button = buttons[index - first]
+            if (button.label.length == 1 || button.skin === Skins.MAIN) return
             if (pages[index].id !in app.profile.pagesRead) raster.fillRect(button.x + button.w - 9, button.y + 5, 5, 5, Palette.SODIUM)
         }
     }

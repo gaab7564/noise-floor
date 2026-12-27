@@ -6,7 +6,7 @@ import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import kotlin.math.pow
 import kotlin.math.sin
 
-/** The light above the horizon. The Sun is never up, but noon is not black. */
+/** The light above the horizon. In these weeks the Sun is never up, but noon is not black. */
 enum class Hour(internal val ramp: IntArray) {
     NIGHT(intArrayOf(Palette.INK, Palette.INK, Palette.NIGHT, Palette.NIGHT, Palette.INDIGO, Palette.DUSK)),
 
@@ -17,6 +17,7 @@ enum class Hour(internal val ramp: IntArray) {
             Palette.BLUSH, Palette.LAMP, Palette.SODIUM, Palette.SODIUM, Palette.EMBER, Palette.EMBER,
         ),
     ),
+    DAY(intArrayOf(Palette.DUSK, Palette.HAZE, Palette.HAZE, Palette.MIST, Palette.MIST, Palette.BLUSH, Palette.LAMP, Palette.LAMP, Palette.CREAM)),
 }
 
 /**
@@ -35,7 +36,11 @@ class Sky(private val width: Int, private val horizon: Int, private val hour: Ho
         for (y in 0 until horizon) for (x in 0 until width) {
             still.pixels[y * width + x] = Dither.ramp(hour.ramp, y / horizon.toFloat(), x, y)
         }
-        val count = width * horizon / if (hour == Hour.NIGHT) 420 else 1800
+        val count = width * horizon / when (hour) {
+            Hour.NIGHT -> 420
+            Hour.NOON -> 1800
+            Hour.DAY -> Int.MAX_VALUE
+        }
         for (star in 0 until count) {
             val x = (Noise.at(star, 1) * width).toInt()
             val y = (Noise.at(star, 2).pow(1.4f) * horizon * 0.8f).toInt()

@@ -1,14 +1,21 @@
 package io.github.gaab7564.noisefloor.ui.screens
 
+import io.github.gaab7564.noisefloor.core.missions.MicrophonePair
+import io.github.gaab7564.noisefloor.core.missions.PassCheck
+import io.github.gaab7564.noisefloor.core.missions.RadioLink
 import io.github.gaab7564.noisefloor.core.sim.Act
+import io.github.gaab7564.noisefloor.core.sim.Breaker
 import io.github.gaab7564.noisefloor.core.sim.CompiledPlan
-import io.github.gaab7564.noisefloor.core.sim.Microphone
 import io.github.gaab7564.noisefloor.core.sim.Mission
+import io.github.gaab7564.noisefloor.core.sim.RadioMonitor
+import io.github.gaab7564.noisefloor.core.sim.Sensor
 import io.github.gaab7564.noisefloor.core.sim.Step
+import io.github.gaab7564.noisefloor.core.sim.ThermalCamera
 import io.github.gaab7564.noisefloor.core.world.Barrier
 import io.github.gaab7564.noisefloor.core.world.Material
 import io.github.gaab7564.noisefloor.core.world.RoomStyle
 import io.github.gaab7564.noisefloor.ui.gfx.Font
+import io.github.gaab7564.noisefloor.ui.gfx.Icon
 import io.github.gaab7564.noisefloor.ui.gfx.Icons
 import io.github.gaab7564.noisefloor.ui.gfx.Palette
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
@@ -36,6 +43,7 @@ class MapView(private val mission: Mission, x: Int, y: Int, w: Int, h: Int, priv
         paintRooms()
         paintGrid()
         for (barrier in building.barriers) paintBarrier(barrier)
+        paintViews()
         paintFloors()
         paintLadders()
         paintThings()
@@ -135,17 +143,31 @@ class MapView(private val mission: Mission, x: Int, y: Int, w: Int, h: Int, priv
         }
     }
 
-    private fun paintThings() {
-        for (sensor in mission.sensors) {
-            val x = building.xOf(sensor.cell) * scale + scale / 2
-            val y = building.yOf(sensor.cell) * scale + scale / 2
-            if (sensor is Microphone) {
-                paper.vertical(x, building.yOf(sensor.cell) * scale, scale / 2, Palette.GLOW)
-                paper.fillRect(x - 4, y - 4, 9, 9, Palette.NIGHT)
-                Icons.MICROPHONE.draw(paper, x - 3, y - 3, Palette.GLOW)
+    /** What each camera sees, as a tinted area with a broken outline. */
+    private fun paintViews() {
+        for (camera in mission.sensors) {
+            if (camera !is ThermalCamera) continue
+            val x = camera.left * scale
+            val y = camera.top * scale
+            val w = (camera.right - camera.left) * scale
+            val h = (camera.bottom - camera.top) * scale
+            paper.ditherRect(x, y, w, h, Palette.WINE, 7)
+            for (step in 0 until w step 6) {
+                paper.horizontal(x + step, y + 1, min(3, w - step), Palette.BLUSH)
+                paper.horizontal(x + step, y + h - 2, min(3, w - step), Palette.BLUSH)
             }
-            Font.TINY.draw(paper, sensor.id, x + 7, y - 4, Palette.GLOW)
+            for (step in 0 until h step 6) {
+                paper.vertical(x + 1, y + step, min(3, h - step), Palette.BLUSH)
+                paper.vertical(x + w - 2, y + step, min(3, h - step), Palette.BLUSH)
+            }
         }
+    }
+
+    private fun paintThings() {
+        for (sensor in mission.sensors) paintSensor(sensor)
+        for (link in mission.specials) if (link is RadioLink) paintInstrument(link.cell, Icons.ANTENNA, link.id, Palette.LAMP)
+        for (breaker in mission.specials) if (breaker is Breaker) paintInstrument(breaker.cell, Icons.FUSE, "", Palette.LAMP)
+        mission.bus?.let { paintInstrument(it.cell, Icons.BATTERY, "", Palette.LAMP) }
         for (device in mission.devices) {
             val x = building.xOf(device.cell) * scale + scale / 2
             val floor = (building.yOf(device.cell) + 1) * scale - 1
@@ -153,6 +175,38 @@ class MapView(private val mission: Mission, x: Int, y: Int, w: Int, h: Int, priv
         }
         label(mission.start, startLabel)
         label(mission.exit, exitLabel)
+    }
+
+    private fun paintSensor(sensor: Sensor) {
+        when (sensor) {
+            is ThermalCamera -> paintInstrument(sensor.cell, Icons.CAMERA, sensor.id, Palette.BLUSH)
+            is RadioMonitor -> paintInstrument(sensor.cell, Icons.ANTENNA, sensor.id, Palette.GLOW)
+            is PassCheck -> paintInstrument(sensor.cell, Icons.DISH, sensor.id, Palette.GLOW)
+            is MicrophonePair -> {
+                val y = building.yOf(sensor.cell) * scale + 2
+                paper.dots(building.xOf(sensor.cell) * scale, y, (building.xOf(sensor.other) - building.xOf(sensor.cell)) * scale, isVertical = false, gap = 3, Palette.GLOW)
+                paintInstrument(sensor.cell, Icons.MICROPHONE, sensor.id + "A", Palette.GLOW)
+                paintInstrument(sensor.other, Icons.MICROPHONE, sensor.id + "B", Palette.GLOW)
+            }
+            else -> {
+                paper.vertical(building.xOf(sensor.cell) * scale + scale / 2, building.yOf(sensor.cell) * scale, scale / 2, Palette.GLOW)
+                paintInstrument(sensor.cell, Icons.MICROPHONE, sensor.id, Palette.GLOW)
+            }
+        }
+    }
+
+    /** An instrument in the middle of its cell, with its name on the right, or on the left if something is there. */
+    private fun paintInstrument(cell: Int, icon: Icon, name: String, color: Int) {
+        val x = building.xOf(cell) * scale + scale / 2
+        val y = building.yOf(cell) * scale + scale / 2
+        paper.fillRect(x - icon.width / 2 - 1, y - icon.height / 2 - 1, icon.width + 2, icon.height + 2, Palette.NIGHT)
+        icon.draw(paper, x - icon.width / 2, y - icon.height / 2, color)
+        val isTaken = mission.sensors.any { it.cell in cell + 1..cell + 1 + Font.TINY.width(name) / scale } ||
+            x + icon.width / 2 + 3 + Font.TINY.width(name) > paper.width
+        if (name.isEmpty()) return
+        val nameX = if (isTaken) x - icon.width / 2 - 3 - Font.TINY.width(name) else x + icon.width / 2 + 3
+        paper.fillRect(nameX - 1, y - 4, Font.TINY.width(name) + 1, Font.TINY.height, Palette.NIGHT)
+        Font.TINY.draw(paper, name, nameX, y - 4, color)
     }
 
     private fun label(cell: Int, text: String) {

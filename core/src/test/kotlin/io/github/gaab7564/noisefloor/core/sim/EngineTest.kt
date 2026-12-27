@@ -54,14 +54,14 @@ class EngineTest {
 
     @Test
     fun `scheduled noise raises the limit`() {
-        val ambient = Ambient(30.0, listOf(NoiseEvent(2, 4, 50.0)))
+        val ambient = Ambient(30.0, listOf(NoiseEvent("bell", 2, 4, 50.0)))
         val log = play(mission(Microphone("M", corridor.cell(19, 2), ambient)), Step.Hold(Act.WAIT, 6))
         assertEquals(listOf(33.0, 33.0, 53.04, 53.04, 33.0, 33.0), log.limits.map { Math.round(it[0] * 100) / 100.0 })
     }
 
     @Test
     fun `periodic noise repeats`() {
-        val event = NoiseEvent(3, 5, 50.0, period = 10)
+        val event = NoiseEvent("pump", 3, 5, 50.0, period = 10)
         assertEquals(listOf(4, 5, 14, 15, 24), (1..24).filter { event.covers(it) })
     }
 
@@ -88,7 +88,7 @@ class EngineTest {
     @Test
     fun `sensors on the bus work until their capacitors are empty`() {
         val microphone = Microphone("M", corridor.cell(2, 1), Ambient(20.0), onBus = true)
-        val bus = PowerBus(slot = 0, volts = 24.0, minimum = 12.0, timeConstant = 12.0, cutFlag = 0, generatorDelay = 20)
+        val bus = PowerBus(cell = 0, slot = 0, volts = 24.0, minimum = 12.0, timeConstant = 12.0, cutFlag = 0, generatorDelay = 20)
         val mission = mission(microphone, bus = bus)
         val deaf = CompiledPlan.of(mission, listOf(Step.Hold(Act.WAIT, 1))).strides
         assertEquals(1, deaf.size)

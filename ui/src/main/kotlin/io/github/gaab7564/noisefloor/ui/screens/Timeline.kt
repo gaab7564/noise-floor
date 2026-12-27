@@ -3,6 +3,7 @@ package io.github.gaab7564.noisefloor.ui.screens
 import io.github.gaab7564.noisefloor.core.save.Marker
 import io.github.gaab7564.noisefloor.core.sim.Act
 import io.github.gaab7564.noisefloor.core.sim.CompiledPlan
+import io.github.gaab7564.noisefloor.core.sim.NoiseEvent
 import io.github.gaab7564.noisefloor.core.sim.Step
 import io.github.gaab7564.noisefloor.ui.gfx.Font
 import io.github.gaab7564.noisefloor.ui.gfx.Icon
@@ -12,7 +13,7 @@ import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import kotlin.math.max
 
 /** The plan along a ruler of seconds. Long plans scroll. */
-class Timeline(val x: Int, val y: Int, val w: Int, val h: Int, private val limit: Int) {
+class Timeline(val x: Int, val y: Int, val w: Int, val h: Int, private val limit: Int, private val events: List<NoiseEvent>) {
     private val pixelsPerSecond = max(MIN_SCALE, (w - 16) / (limit + 2))
     private var scroll = 0
 
@@ -41,6 +42,7 @@ class Timeline(val x: Int, val y: Int, val w: Int, val h: Int, private val limit
         raster.fillRect(x, y, w, h, Palette.INK)
         raster.fillRect(pixelAt(0), y + TRACK, limit * pixelsPerSecond, h - TRACK, Palette.NIGHT)
         for (index in 0 until plan.steps.size) drawStep(raster, plan, index, index == focus, index == selected)
+        for (index in events.indices) drawEvent(raster, events[index])
         drawRuler(raster)
         for (index in markers.indices) drawMarker(raster, markers[index])
         if (caretSecond >= 0) raster.fillRect(pixelAt(caretSecond) - 1, y + TRACK - 2, 2, h - TRACK + 2, Palette.LAMP)
@@ -76,7 +78,7 @@ class Timeline(val x: Int, val y: Int, val w: Int, val h: Int, private val limit
         val color = if (chosen) Palette.CREAM else if (focused) Palette.LAMP else Palette.AURORA
         raster.frame(from, top, width + 1, tall, color)
         if (chosen) raster.frame(from + 1, top + 1, width - 1, tall - 2, color)
-        val icon = iconOf(act) ?: return
+        val icon = iconOf(act)
         if (width >= icon.width + 4) {
             val iconX = from + (width - icon.width) / 2 + 1
             raster.fillRect(iconX - 1, top + (tall - icon.height) / 2 - 1, icon.width + 2, icon.height + 2, Palette.INK)
@@ -91,6 +93,18 @@ class Timeline(val x: Int, val y: Int, val w: Int, val h: Int, private val limit
         Act.RUN -> raster.fillRect(x, y, w, h, Palette.EMBER)
         Act.WAIT -> Unit
         else -> raster.ditherRect(x, y, w, h, Palette.DUSK, 12)
+    }
+
+    /** A bar under the steps for as long as a known noise lasts. Its data sheet says what it is. */
+    private fun drawEvent(raster: Raster, event: NoiseEvent) {
+        var from = event.from
+        while (pixelAt(from) < x + w) {
+            val width = (event.to - event.from) * pixelsPerSecond
+            raster.fillRect(pixelAt(from), y + h - EVENT, width, EVENT, Palette.INK)
+            raster.fillRect(pixelAt(from), y + h - EVENT + 1, width, EVENT - 1, Palette.BLUSH)
+            if (event.period == 0) return
+            from += event.period
+        }
     }
 
     private fun drawMarker(raster: Raster, marker: Marker) {
@@ -113,6 +127,9 @@ class Timeline(val x: Int, val y: Int, val w: Int, val h: Int, private val limit
         /** Height of the ruler above the steps. */
         private const val TRACK = 13
 
+        /** Height of the bars of the events. */
+        private const val EVENT = 5
+
         val Step.act: Act
             get() = when (this) {
                 is Step.Go -> pace
@@ -120,13 +137,14 @@ class Timeline(val x: Int, val y: Int, val w: Int, val h: Int, private val limit
                 is Step.Use -> Act.USE
             }
 
-        fun iconOf(act: Act): Icon? = when (act) {
+        fun iconOf(act: Act): Icon = when (act) {
             Act.CREEP -> Icons.CREEP
             Act.WALK -> Icons.WALK
             Act.RUN -> Icons.RUN
             Act.WAIT -> Icons.WAIT
             Act.USE -> Icons.USE
-            else -> null
+            Act.DRILL -> Icons.DRILL
+            Act.TRANSMIT -> Icons.TRANSMIT
         }
     }
 }

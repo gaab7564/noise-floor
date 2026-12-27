@@ -1,6 +1,5 @@
 package io.github.gaab7564.noisefloor.core.sim
 
-import kotlin.math.abs
 
 /** Closest approach of one sensor to its limit. The unit is that of the sensor. */
 class Closest(val sensor: Int, val tick: Int, val margin: Double)
@@ -27,15 +26,23 @@ class RunLog(
 
     /** Sensors that were tripped when the alarm went off. */
     val culprits: List<Int>
-        get() = if (alarmTick == 0) emptyList() else mission.sensors.indices.filter { tripped[alarmTick - 1][it] }
+        get() = if (alarmTick == 0) emptyList() else {
+            mission.sensors.indices.filter { tripped[alarmTick - 1][it] && mission.circuit.reachesAlarm(it) }
+        }
 
     fun margin(sensor: Int, tick: Int): Double = limits[tick - 1][sensor] - values[tick - 1][sensor]
+
+    /** False if the sensor had nothing to measure in that second, or no power to do it. */
+    fun hasReading(sensor: Int, tick: Int): Boolean {
+        val value = values[tick - 1][sensor]
+        return value.isFinite() && value != 0.0 && (!mission.sensors[sensor].onBus || mission.isPowered(states[tick]))
+    }
 
     /** Smallest margin of a sensor over the run, or null if it never measured anything. */
     fun closest(sensor: Int): Closest? {
         var best: Closest? = null
         for (tick in 1..ticks) {
-            if (!values[tick - 1][sensor].isFinite() || abs(values[tick - 1][sensor]) == 0.0) continue
+            if (!hasReading(sensor, tick)) continue
             val margin = margin(sensor, tick)
             if (best == null || margin < best.margin) best = Closest(sensor, tick, margin)
         }

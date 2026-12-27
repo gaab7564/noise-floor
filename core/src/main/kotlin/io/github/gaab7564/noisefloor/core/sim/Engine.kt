@@ -1,14 +1,13 @@
 package io.github.gaab7564.noisefloor.core.sim
 
 import io.github.gaab7564.noisefloor.core.physics.Heat
-import io.github.gaab7564.noisefloor.core.physics.Electricity
 import kotlin.math.exp
 
 /**
  * Tightens every limit by a fixed amount. A plan that passes with a guard passes for a reason, not because
  * of how a number was rounded.
  */
-class Guard(val sound: Double, val contrast: Double, val radio: Double) {
+class Guard(val sound: Double, val contrast: Double, val radio: Double, val seconds: Double) {
     fun of(sensor: Sensor): Double = when (sensor) {
         is ThermalCamera -> contrast
         is RadioMonitor -> radio
@@ -16,8 +15,8 @@ class Guard(val sound: Double, val contrast: Double, val radio: Double) {
     }
 
     companion object {
-        val NONE = Guard(0.0, 0.0, 0.0)
-        val STANDARD = Guard(sound = 0.5, contrast = 0.2, radio = 0.02)
+        val NONE = Guard(0.0, 0.0, 0.0, 0.0)
+        val STANDARD = Guard(sound = 0.5, contrast = 0.2, radio = 0.02, seconds = 0.3)
     }
 }
 
@@ -30,8 +29,23 @@ class Guard(val sound: Double, val contrast: Double, val radio: Double) {
 class Engine(val mission: Mission, guard: Guard = Guard.NONE, private val extraHeat: Double = 0.0) {
     val moment = Moment(mission.building)
 
+    private val circuit = mission.circuit.guarded(guard.seconds)
     private val sensors = mission.sensors.toTypedArray()
-    private val guards = DoubleArray(sensors.size) { guard.of(sensors[it]) }
+
+    // The exponentials are computed once: the solver takes tens of millions of steps.
+    private val suitKeeps = exp(-1.0 / Suit.TIME_CONSTANT)
+    private val busKeeps = mission.bus?.let { exp(-1.0 / it.timeConstant) } ?: 0.0
+    private val drainedBusKeeps = busKeeps * busKeeps
+
+    // With a guard the capacitors last a little longer than they should.
+    private val busMinimum = mission.bus?.let { it.minimum * exp(-guard.seconds / it.timeConstant) } ?: 0.0
+    private val drainedBusMinimum = mission.bus?.let { it.minimum * exp(-2 * guard.seconds / it.timeConstant) } ?: 0.0
+    private val airKeeps = Array(mission.airShifts.size) { shift ->
+        DoubleArray(mission.horizon + 1) { exp(-it / mission.airShifts[shift].timeConstant) }
+    }
+
+    /** A sensor that only drives a machine is taken at its word: there, tripping early can be an advantage. */
+    private val guards = DoubleArray(sensors.size) { if (mission.circuit.reachesAlarm(it)) guard.of(sensors[it]) else 0.0 }
 
     val values = DoubleArray(sensors.size)
     val limits = DoubleArray(sensors.size)
@@ -59,7 +73,7 @@ class Engine(val mission: Mission, guard: Guard = Guard.NONE, private val extraH
         for (special in mission.specials) special.advance(moment)
 
         val watts = stride.act.heat + extraHeat
-        state.suit = Heat.step(state.suit, moment.airAt(state.cell), watts, Suit.CAPACITY, Suit.TIME_CONSTANT)
+        state.suit = Heat.step(state.suit, moment.airAt(state.cell), watts, Suit.CAPACITY, suitKeeps)
 
         for (index in sensors.indices) {
             val sensor = sensors[index]
@@ -68,15 +82,15 @@ class Engine(val mission: Mission, guard: Guard = Guard.NONE, private val extraH
             val working = powered || !sensor.onBus
             tripped[index] = working && values[index] >= limits[index] - guards[index]
         }
-        return mission.circuit.evaluate(tripped, nodes, state)
+        return circuit.evaluate(tripped, nodes, state)
     }
 
     private fun updateAir(state: RunState) {
-        for (shift in mission.airShifts) {
+        for (index in airKeeps.indices) {
+            val shift = mission.airShifts[index]
             val base = mission.building.rooms[shift.room].air
             moment.air[shift.room] = if (!state.has(shift.flag)) base else {
-                val age = (state.tick - state.since[shift.flag]).toDouble()
-                shift.target + (base - shift.target) * exp(-age / shift.timeConstant)
+                shift.target + (base - shift.target) * airKeeps[index][state.tick - state.since[shift.flag]]
             }
         }
     }
@@ -85,14 +99,13 @@ class Engine(val mission: Mission, guard: Guard = Guard.NONE, private val extraH
     private fun updateBus(state: RunState): Boolean {
         val bus = mission.bus ?: return true
         val sinceCut = state.tick - state.since[bus.cutFlag]
+        val drained = bus.drainFlag >= 0 && state.has(bus.drainFlag)
         val onCapacitors = state.has(bus.cutFlag) && sinceCut < bus.generatorDelay
         if (!onCapacitors) {
             state.analog[bus.slot] = bus.volts
         } else if (sinceCut > 0) {
-            val drained = bus.drainFlag >= 0 && state.has(bus.drainFlag)
-            val timeConstant = if (drained) bus.timeConstant / 2 else bus.timeConstant
-            state.analog[bus.slot] = Electricity.discharge(state.analog[bus.slot], 1.0, timeConstant)
+            state.analog[bus.slot] *= if (drained) drainedBusKeeps else busKeeps
         }
-        return state.analog[bus.slot] >= bus.minimum
+        return state.analog[bus.slot] >= if (drained) drainedBusMinimum else busMinimum
     }
 }

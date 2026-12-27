@@ -1,6 +1,5 @@
 package io.github.gaab7564.noisefloor.ui.screens
 
-import io.github.gaab7564.noisefloor.core.sim.Sensor
 import io.github.gaab7564.noisefloor.ui.gfx.Font
 import io.github.gaab7564.noisefloor.ui.gfx.Palette
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
@@ -8,9 +7,8 @@ import io.github.gaab7564.noisefloor.ui.scene.Noise
 import io.github.gaab7564.noisefloor.ui.scene.Sky
 
 /** One channel of the oscilloscope: the noise floor, the threshold above it and the trace of the runner. */
-class Scope(private val playback: Playback, private val index: Int) {
-    private val sensor: Sensor = playback.log.mission.sensors[index]
-    private val meter = playback.meters[index]
+class Scope(private val channel: Channel) {
+    private val meter = channel.meter
 
     /**
      * @param now instant at the right edge of the trace
@@ -30,7 +28,7 @@ class Scope(private val playback: Playback, private val index: Int) {
         for (px in x until x + w) if ((px - x) % 6 < 4) raster.set(px, limitY, Palette.SODIUM)
         drawTrace(raster, x, y, h, pen, now, seconds, w, limitY, perUnit)
 
-        Font.SMALL.draw(raster, sensor.id, x + 4, y + h - 15, Palette.MIST)
+        Font.SMALL.draw(raster, channel.id, x + 4, y + h - 15, Palette.MIST)
         raster.frame(x, y, w, h, if (zoom > 0.5f) Palette.GLOW else Palette.MOSS)
     }
 
@@ -62,7 +60,7 @@ class Scope(private val playback: Playback, private val index: Int) {
         for (px in x + 1..pen) {
             val time = now - (pen - px) / perSecond
             if (time < 0f) continue
-            val margin = playback.margin(index, time)
+            val margin = channel.margin(time)
             val row = (limitY + margin * perUnit).toInt().coerceIn(y + 1, y + h - 2)
             val from = if (previous < 0) row else previous
             val age = (pen - px) * 3 / (pen - x)

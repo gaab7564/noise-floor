@@ -40,7 +40,7 @@ class Barrier(val vertical: Boolean, val line: Int, val from: Int, val to: Int, 
 }
 
 /** How a room looks on the recorded tape. It has no effect on the rules. */
-enum class RoomStyle { STREET, ROOF, HALL, OFFICE, LAB, STORE, DATA_HALL, PLANT }
+enum class RoomStyle { STREET, ROOF, HALL, OFFICE, LAB, STORE, DATA_HALL, PLANT, HANGAR, GANTRY }
 
 /** A rectangle of cells with its own air temperature. The right and bottom edges are exclusive. */
 class Room(

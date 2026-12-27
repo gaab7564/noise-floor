@@ -10,7 +10,7 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /** A machine without screen, loudspeaker or disk. */
-class FakePlatform(var saved: String? = null) : Platform {
+class FakePlatform(var saved: String? = null, var time: Long = 0L) : Platform {
     override val storage = object : Storage {
         override fun read(): String? = saved
 
@@ -18,6 +18,8 @@ class FakePlatform(var saved: String? = null) : Platform {
             saved = text
         }
     }
+
+    override fun now(): Long = time
 
     override fun vibrate(pulse: Pulse) = Unit
 
@@ -34,9 +36,11 @@ fun Raster.writePng(file: File, factor: Int = 2) {
     ImageIO.write(image, "png", file)
 }
 
-/** Lets some time pass at 30 frames a second. */
+/** Lets some time pass at ten frames a second, like a very slow phone. */
 fun App.play(seconds: Float): Raster {
-    var last = frame(1f / 30f)
-    repeat((seconds * 30).toInt()) { last = frame(1f / 30f) }
+    var last = frame(SLOW_FRAME)
+    repeat((seconds / SLOW_FRAME).toInt()) { last = frame(SLOW_FRAME) }
     return last
 }
+
+private const val SLOW_FRAME = 0.1f

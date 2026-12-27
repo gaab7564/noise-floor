@@ -7,6 +7,7 @@ import io.github.gaab7564.noisefloor.core.sim.Mission
 import io.github.gaab7564.noisefloor.core.sim.RunState
 import io.github.gaab7564.noisefloor.core.sim.Stride
 import io.github.gaab7564.noisefloor.core.sim.Strides
+import io.github.gaab7564.noisefloor.core.sim.Transmitter
 import io.github.gaab7564.noisefloor.core.sim.ThermalCamera
 import io.github.gaab7564.noisefloor.core.world.Direction
 
@@ -29,15 +30,18 @@ class Solution(val fastest: Route?, val cheapest: Route?, val complete: Boolean,
  * States are merged on a rounded suit temperature but carry the exact one, so rounding errors do not add up.
  *
  * @param stopAtFirst skip the search for the cheapest plan
+ * @param rival stop as soon as a plan is faster or cheaper than the ones of this solution
  */
 class Solver(
     private val mission: Mission,
     guard: Guard = Guard.NONE,
     extraHeat: Double = 0.0,
     private val stopAtFirst: Boolean = false,
+    private val rival: Solution? = null,
     private val maxStates: Int = MAX_STATES,
 ) {
     private val engine = Engine(mission, guard, extraHeat)
+    private val outlook = Outlook(mission)
     private val key = StateKey(mission)
     private val store = StateStore(mission, maxStates)
     private val moves = Array(mission.building.cellCount) { movesFrom(it) }
@@ -62,7 +66,10 @@ class Solver(
     }
 
     /** A decision that takes one or more seconds and cannot be interrupted. */
-    private class Move(val strides: List<Stride>, val needs: Int = 0, val sets: Int = -1)
+    private class Move(val strides: List<Stride>, val needs: Int = 0, val sets: Int = -1) {
+        val end = strides.last().to
+        val joules = strides.sumOf { it.act.draw }
+    }
 
     fun solve(): Solution {
         val current = engine.newState()
@@ -79,6 +86,7 @@ class Solver(
                 if (mission.isDone(current)) {
                     if (fastest < 0 || store.tickOf(fastest) == tick && current.joules < store.joules(fastest)) fastest = from
                     if (cheapest < 0 || current.joules < store.joules(cheapest)) cheapest = from
+                    if (rival != null && beats(rival, current)) return Solution(route(fastest), route(cheapest), complete = false, states = store.size)
                     continue
                 }
                 if (!expand(from, current, next)) {
@@ -91,12 +99,15 @@ class Solver(
         return Solution(route(fastest), route(cheapest), complete = true, states = store.size)
     }
 
+    private fun beats(rival: Solution, end: RunState): Boolean =
+        rival.fastest != null && end.tick < rival.fastest.seconds || rival.cheapest != null && end.joules < rival.cheapest.joules
+
     /** Tries every move from a state. Returns false if there is no room for more states. */
     private fun expand(from: Int, current: RunState, next: RunState): Boolean {
         val options = moves[current.cell]
         for (choice in options.indices) {
             val move = options[choice]
-            if (!isUseful(move, current)) continue
+            if (!isUseful(move, current) || move.sets < 0 && outlook.isHopeless(move.end, current.tick + move.strides.size, current.joules + move.joules, current)) continue
             next.copyFrom(current)
             if (!survives(move, next)) continue
             val layer = layers[next.tick % LOOKAHEAD]
@@ -122,22 +133,22 @@ class Solver(
 
     private fun survives(move: Move, state: RunState): Boolean {
         for (stride in move.strides) if (engine.step(state, stride)) return false
-        return state.joules <= mission.battery
+        return !outlook.isHopeless(state.cell, state.tick, state.joules, state)
     }
 
     private fun movesFrom(cell: Int): List<Move> {
         if (!mission.building.isReachable(cell)) return emptyList()
         val moves = ArrayList<Move>()
-        for (act in listOf(Act.WAIT, Act.HEAT, Act.DRILL)) {
+        for (act in listOf(Act.WAIT, Act.DRILL)) {
             if (act in mission.acts) moves += Move(listOf(Stride(act, cell, cell)))
         }
         if (Act.TRANSMIT in mission.acts) {
-            for (power in TRANSMIT_POWERS) moves += Move(listOf(Stride(Act.TRANSMIT, cell, cell, milliwatts = power)))
+            for (power in Transmitter.POWERS) moves += Move(listOf(Stride(Act.TRANSMIT, cell, cell, setting = power)))
         }
         for (direction in Direction.entries) addMoves(cell, direction, moves)
         mission.devices.forEachIndexed { index, device ->
             if (device.cell == cell) {
-                val strides = ArrayList<Stride>().also { Strides.use(mission, index, it) }
+                val strides = ArrayList<Stride>().also { Strides.use(mission, index, device.number?.answer ?: 0, it) }
                 moves += Move(strides, device.needs, device.sets)
             }
         }
@@ -167,9 +178,6 @@ class Solver(
     companion object {
         const val MAX_STATES = 10_000_000
 
-        /** Powers the transmitter can be set to, in milliwatts. */
-        val TRANSMIT_POWERS = intArrayOf(125, 250, 500, 1000)
-
         /** One more than the longest move, in seconds. */
         private const val LOOKAHEAD = 16
     }
@@ -179,17 +187,10 @@ class Solver(
 private class StateKey(private val mission: Mission) {
     /** Without thermal cameras the temperature is only a number on the screen. */
     private val thermal = mission.sensors.any { it is ThermalCamera }
-    private val timedFlags: IntArray
+    private val timedFlags = mission.timedFlags
+    private val settled = IntArray(timedFlags.size) { mission.settlesAfter(timedFlags[it]) }
 
     init {
-        val timed = sortedSetOf<Int>()
-        mission.bus?.let { bus ->
-            timed += bus.cutFlag
-            if (bus.drainFlag >= 0) timed += bus.drainFlag
-        }
-        mission.airShifts.forEach { timed += it.flag }
-        mission.sensors.forEach { sensor -> (sensor as? ThermalCamera)?.block?.let { timed += it.flag } }
-        timedFlags = timed.toIntArray()
         val bits = CELL_BITS + SUIT_BITS + RunState.MAX_FLAGS + TICK_BITS * timedFlags.size + ANALOG_BITS * mission.analogCount
         require(bits <= Long.SIZE_BITS) { "the state of the mission does not fit in 64 bits" }
     }
@@ -199,7 +200,10 @@ private class StateKey(private val mission: Mission) {
         var key = state.cell.toLong()
         key = (key shl SUIT_BITS) or suit
         key = (key shl RunState.MAX_FLAGS) or state.flags.toLong()
-        for (flag in timedFlags) key = (key shl TICK_BITS) or state.since[flag].toLong()
+        for (index in timedFlags.indices) {
+            val since = state.since[timedFlags[index]]
+            key = (key shl TICK_BITS) or (if (state.tick - since > settled[index]) 0L else since.toLong())
+        }
         for (value in state.analog) key = (key shl ANALOG_BITS) or quantize(value)
         return key
     }
@@ -232,11 +236,10 @@ private class StateStore(private val mission: Mission, private val limit: Int) {
     private var choices = ByteArray(INITIAL)
 
     /** Ticks of the flags and analog values, stored only for the missions that use them. */
-    private val sinceWidth = if (mission.bus != null || mission.airShifts.isNotEmpty() || hasBlock()) RunState.MAX_FLAGS else 0
+    private val timedFlags = mission.timedFlags
+    private val sinceWidth = timedFlags.size
     private var since = ShortArray(INITIAL * sinceWidth)
     private var analog = FloatArray(INITIAL * mission.analogCount)
-
-    private fun hasBlock() = mission.sensors.any { it is ThermalCamera && it.block != null }
 
     fun add(state: RunState, parent: Int, choice: Int): Int {
         if (size == cells.size) grow()
@@ -252,7 +255,7 @@ private class StateStore(private val mission: Mission, private val limit: Int) {
         ticks[index] = state.tick.toShort()
         parents[index] = parent
         choices[index] = choice.toByte()
-        for (flag in 0 until sinceWidth) since[index * sinceWidth + flag] = state.since[flag].toShort()
+        for (slot in 0 until sinceWidth) since[index * sinceWidth + slot] = state.since[timedFlags[slot]].toShort()
         for (slot in state.analog.indices) analog[index * state.analog.size + slot] = state.analog[slot].toFloat()
     }
 
@@ -262,7 +265,7 @@ private class StateStore(private val mission: Mission, private val limit: Int) {
         into.suit = suits[index].toDouble()
         into.joules = energy[index]
         into.flags = flags[index].toInt()
-        for (flag in 0 until sinceWidth) into.since[flag] = since[index * sinceWidth + flag].toInt()
+        for (slot in 0 until sinceWidth) into.since[timedFlags[slot]] = since[index * sinceWidth + slot].toInt()
         for (slot in into.analog.indices) into.analog[slot] = analog[index * into.analog.size + slot].toDouble()
     }
 

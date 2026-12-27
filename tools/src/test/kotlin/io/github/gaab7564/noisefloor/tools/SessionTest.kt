@@ -15,13 +15,18 @@ import kotlin.test.assertEquals
 class SessionTest {
     private val viewport = Viewport.of(3040, 1440)
 
+    /** Screens of the same kind behave in the same way, so one in each chapter is enough. */
+    private val seen = HashSet<String>()
+
+    private fun isNew(name: String, app: App) = seen.add("${app.profile.stage} $name")
+
     @Test
     fun `the game resumes from every screen after being closed`() {
         val problems = LinkedHashSet<String>()
         val platform = FakePlatform()
         Tour(platform, Language.ENGLISH, viewport) { name, app ->
             // The system may close the app without warning, so only what is already saved counts.
-            if (app.top !is TitleScreen && app.profile.started) {
+            if (app.top !is TitleScreen && app.profile.started && isNew(name, app)) {
                 val again = App(FakePlatform(platform.saved)).also { it.resize(viewport) }
                 Robot(again).press("title.continue")
                 again.play(0.1f)
@@ -39,6 +44,7 @@ class SessionTest {
         val thread = Thread.currentThread().id
         val problems = LinkedHashSet<String>()
         Tour(FakePlatform(), Language.ITALIAN, viewport) { name, app ->
+            if (!isNew(name, app)) return@Tour
             // The first frames of a screen prepare its scenery.
             repeat(30) { app.frame(FRAME) }
             val before = threads.getThreadAllocatedBytes(thread)

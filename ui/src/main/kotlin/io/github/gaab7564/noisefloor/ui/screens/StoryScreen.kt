@@ -1,6 +1,7 @@
 package io.github.gaab7564.noisefloor.ui.screens
 
 import io.github.gaab7564.noisefloor.core.story.Line
+import io.github.gaab7564.noisefloor.core.story.Question
 import io.github.gaab7564.noisefloor.core.story.Scene
 import io.github.gaab7564.noisefloor.core.story.Speaker
 import io.github.gaab7564.noisefloor.ui.App
@@ -18,10 +19,12 @@ import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import io.github.gaab7564.noisefloor.ui.paragraphs
 import io.github.gaab7564.noisefloor.ui.scene.ShotPainter
 import io.github.gaab7564.noisefloor.ui.scene.Tape
+import kotlin.math.ceil
 
 /** A recorded conversation: the tape on the left, its label and the controls on the right. */
 class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
-    private var index = app.profile.line.coerceIn(0, scene.lines.size - 1)
+    private var lines = scene.lines(app.profile)
+    private var index = app.profile.line.coerceIn(0, lines.size - 1)
     private var shown = 0f
     private var elapsed = 0f
     private var lastClick = 0
@@ -34,7 +37,7 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     private lateinit var place: Paragraph
     private var speakerName = ""
 
-    private val line: Line get() = scene.lines[index]
+    private val line: Line get() = lines[index]
     private val tapeWidth get() = view.tapeWidth
     private val words get() = pieces[piece]
     private val isComplete get() = shown >= words.text.length
@@ -48,7 +51,7 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
         buttons += Button(x, bottom - TOUCH, width, TOUCH, text("common.next"), skin = Skins.MAIN) { next() }
         val half = (width - 4) / 2
         buttons += Button(x, bottom - 2 * TOUCH - 6, half, TOUCH, text("story.log"), skin = Skins.TAPE) {
-            app.open(TranscriptPanel(app, scene.lines.subList(0, index + 1)))
+            app.open(TranscriptPanel(app, lines.subList(0, index + 1)))
         }
         buttons += Button(x + half + 4, bottom - 2 * TOUCH - 6, width - half - 4, TOUCH, text("story.skip"), skin = Skins.TAPE) { skip() }
         prepare()
@@ -85,15 +88,48 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
             startTyping()
             return
         }
-        if (line.key == scene.callsignAfter && app.profile.callsign.isEmpty()) askCallsign { advance() } else advance()
+        val question = scene.pendingQuestion(app.profile)
+        when {
+            line.key == scene.callsignAfter && app.profile.callsign.isEmpty() -> askCallsign { advance() }
+            question != null && isAsking(question) -> ask(question)
+            else -> advance()
+        }
+    }
+
+    /** A number that was wrong is asked again by the line that says so. */
+    private fun isAsking(question: Question) = line.key == question.after || question.isNumber && index > indexOf(question.after)
+
+    private fun indexOf(key: String) = lines.indexOfFirst { it.key == key }
+
+    private fun ask(question: Question) {
+        if (question.isNumber) {
+            app.open(NumberPanel(app, text("choice.${question.id}"), "W", "", digits = 6, isWhole = false) { typed ->
+                // Only zero is right, so any other number is remembered as something above it.
+                answer(question, ceil(parseNumber(typed) ?: 1.0).toInt())
+            })
+        } else {
+            app.open(ChoicePanel(app, spoken(app, line), List(2) { text("choice.${question.id}.$it") }) { answer(question, it) })
+        }
+    }
+
+    /** What is said next depends on the answer. */
+    private fun answer(question: Question, value: Int) {
+        app.profile.answers[question.id] = value
+        lines = scene.lines(app.profile)
+        index = indexOf(question.after)
+        advance()
     }
 
     private fun advance() {
-        if (index == scene.lines.size - 1) {
+        if (index == lines.size - 1) {
             app.nextStage()
             return
         }
         index++
+        show()
+    }
+
+    private fun show() {
         piece = 0
         startTyping()
         app.profile.line = index
@@ -106,8 +142,19 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
         lastClick = 0
     }
 
+    /** Nothing can be skipped that needs an answer. */
     private fun skip() {
-        if (scene.callsignAfter != null && app.profile.callsign.isEmpty()) askCallsign { app.nextStage() } else app.nextStage()
+        val question = scene.pendingQuestion(app.profile)
+        when {
+            scene.callsignAfter != null && app.profile.callsign.isEmpty() -> askCallsign { app.nextStage() }
+            question != null -> {
+                index = maxOf(index, indexOf(question.after))
+                show()
+                shown = words.text.length.toFloat()
+                ask(question)
+            }
+            else -> app.nextStage()
+        }
     }
 
     private fun askCallsign(then: () -> Unit) {
@@ -139,7 +186,7 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
         val top = view.height - height - 6
         val left = view.safeLeft + 6
         raster.shadeRect(left, top, tapeWidth - left - 6, height, Palette.INK, 214)
-        val color = if (line.speaker == Speaker.YLVA) Palette.SODIUM else Palette.AURORA
+        val color = colorOf(line.speaker)
         raster.fillRect(left, top, 3, height, color)
         Font.SMALL.draw(raster, speakerName, left + 10, top + 4, color)
         words.draw(raster, left + 10, top + 19, Palette.CREAM, shown.toInt())
@@ -164,6 +211,12 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     companion object {
         private const val MARGIN = 18
         private const val LINES = 3
+
+        fun colorOf(speaker: Speaker): Int = when (speaker) {
+            Speaker.YLVA -> Palette.SODIUM
+            Speaker.TOVE -> Palette.AURORA
+            Speaker.BRANDT -> Palette.MIST
+        }
 
         fun spoken(app: App, line: Line): String =
             app.texts.format(line.key, app.profile.callsign.ifEmpty { app.texts["story.callsign.default"] })

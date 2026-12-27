@@ -25,11 +25,16 @@ enum class Act(val sound: Double, val heat: Int, val draw: Int) {
     RUN(56.0, 1200, 1200),
     USE(38.0, 60, 60),
     DRILL(80.0, 60, 60),
-    HEAT(Acoustics.SILENT, 600, 600),
     TRANSMIT(Acoustics.SILENT, 0, 0),
     ;
 
     val isPace: Boolean get() = this == CREEP || this == WALK || this == RUN
+}
+
+/** The transmitter in the suit. */
+object Transmitter {
+    /** Settings of its power, in milliwatts. */
+    val POWERS = intArrayOf(125, 250, 500, 1000)
 }
 
 /**
@@ -38,9 +43,12 @@ enum class Act(val sound: Double, val heat: Int, val draw: Int) {
  * @property via a cell touched on the way
  * @property to the cell where the second ends
  * @property device index of the device whose use is completed at the end of this second, or -1
- * @property milliwatts transmitted power
+ * @property setting power of the transmitter in milliwatts, or the number typed into the device
  */
-data class Stride(val act: Act, val via: Int, val to: Int, val device: Int = -1, val milliwatts: Int = 0)
+data class Stride(val act: Act, val via: Int, val to: Int, val device: Int = -1, val setting: Int = 0) {
+    /** Milliwatts sent out during this second. */
+    val transmitted: Int get() = if (act == Act.TRANSMIT) setting else 0
+}
 
 /** Everything that changes during a run. Kept mutable and small because the solver steps millions of them. */
 class RunState(analogCount: Int) {

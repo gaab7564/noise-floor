@@ -1,5 +1,6 @@
 package io.github.gaab7564.noisefloor.core.physics
 
+import kotlin.math.exp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -30,14 +31,19 @@ class LawsTest {
     @Test
     fun `a warm body reaches the temperature predicted by the closed formula`() {
         val seconds = Heat.timeToReach(from = 30.0, to = 8.0, air = 5.0, timeConstant = 12.0)
-        assertEquals(8.0, Heat.step(30.0, 5.0, 0.0, 600.0, 12.0, seconds), 1e-9)
+        assertEquals(8.0, Heat.step(30.0, 5.0, 0.0, 600.0, exp(-seconds / 12.0)), 1e-9)
     }
 
     @Test
     fun `constant power settles at the predicted rise`() {
+        // The step lasts a second, so a tenth of the power for a tenth of the time is the same as a finer step.
         var body = 5.0
-        repeat(2000) { body = Heat.step(body, 5.0, 300.0, 600.0, 12.0, 0.1) }
+        repeat(2000) { body = Heat.step(body, 5.0, 300.0 * 0.1, 600.0, exp(-0.1 / 12.0)) }
         assertEquals(Heat.settlingRise(300.0, 600.0, 12.0), body - 5.0, 0.1)
+
+        // With the steps of the game the difference is still small.
+        repeat(200) { body = Heat.step(body, 5.0, 300.0, 600.0, exp(-1.0 / 12.0)) }
+        assertEquals(Heat.settlingRise(300.0, 600.0, 12.0), body - 5.0, 0.3)
     }
 
     @Test

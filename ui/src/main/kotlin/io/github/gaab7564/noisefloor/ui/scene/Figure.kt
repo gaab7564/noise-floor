@@ -53,6 +53,14 @@ class Pose {
         set(farLeg, 38f + 30f * wave, -20f - 12f * wave)
     }
 
+    /** One hand holds the antenna up and keeps it pointed. */
+    fun transmit(phase: Float) {
+        stand(0f)
+        nod = 10f
+        set(nearArm, 116f + 3f * sin(phase * TURN), 138f)
+        set(farArm, 40f, 92f)
+    }
+
     /** Both hands on something at chest height. */
     fun use(phase: Float) {
         stand(0f)

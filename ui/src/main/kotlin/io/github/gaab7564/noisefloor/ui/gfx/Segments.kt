@@ -6,19 +6,30 @@ object Segments {
     private val SHAPES = intArrayOf(0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F)
     private const val MINUS = 0x40
 
+    /** Largest number that fits. */
+    private const val MOST = 999
+
     /**
-     * Draws tenths of a unit right-aligned at [right], with one decimal.
+     * Draws three digits, right-aligned at [right], the last [decimals] of them after the point.
      *
-     * @param tenths value times ten, not negative; anything beyond 999 is shown as dashes
+     * @param value the number without its point, not negative; if it does not fit there are dashes
+     * @param hasComma turns the point into a comma, for the languages that use it
      */
-    fun drawTenths(raster: Raster, tenths: Int, right: Int, y: Int, w: Int, h: Int, color: Int, off: Int) {
-        val pitch = w + 5
-        val isShown = tenths <= 999
-        digit(raster, if (isShown) SHAPES[tenths % 10] else MINUS, right - w, y, w, h, color, off)
-        digit(raster, if (isShown) SHAPES[tenths / 10 % 10] else MINUS, right - w - pitch - 3, y, w, h, color, off)
-        raster.fillRect(right - w - 6, y + h - 3, 3, 3, if (isShown) color else off)
-        val third = if (isShown && tenths >= 100) SHAPES[tenths / 100] else 0
-        digit(raster, third, right - w - 2 * pitch - 3, y, w, h, color, off)
+    fun draw(raster: Raster, value: Int, decimals: Int, right: Int, y: Int, w: Int, h: Int, color: Int, off: Int, hasComma: Boolean) {
+        var pen = right - w
+        var rest = value
+        for (place in 0 until 3) {
+            if (place > 0 && place == decimals) {
+                pen -= 3
+                val ink = if (value <= MOST) color else off
+                raster.fillRect(pen + w + 2, y + h - 3, 3, 3, ink)
+                if (hasComma) raster.fillRect(pen + w + 1, y + h, 2, 2, ink)
+            }
+            val isBlank = place > decimals && rest == 0
+            digit(raster, if (value > MOST) MINUS else if (isBlank) 0 else SHAPES[rest % 10], pen, y, w, h, color, off)
+            rest /= 10
+            pen -= w + 5
+        }
     }
 
     private fun digit(raster: Raster, shape: Int, x: Int, y: Int, w: Int, h: Int, color: Int, off: Int) {

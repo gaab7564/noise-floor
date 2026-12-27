@@ -2,6 +2,7 @@ package io.github.gaab7564.noisefloor.ui.screens
 
 import io.github.gaab7564.noisefloor.core.calc.Expression
 import io.github.gaab7564.noisefloor.core.calc.Formula
+import io.github.gaab7564.noisefloor.core.calc.Term
 import io.github.gaab7564.noisefloor.core.text.Texts
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Button
@@ -25,6 +26,9 @@ class CalculatorMemory {
     val fields = ArrayList<String>()
     var field = 0
     var browsing = false
+
+    /** First law shown in the list. */
+    var firstShown = 0
 }
 
 /**
@@ -49,7 +53,7 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
         left = view.width - view.safeRight - columnWidth * COLUMNS - 3
         val top = view.height - rowHeight * ROWS.size - 3
         displayTop = top - DISPLAY - 3
-        ROWS.forEachIndexed { row, keys ->
+        if (!memory.browsing) ROWS.forEachIndexed { row, keys ->
             keys.forEachIndexed { column, key ->
                 val font = if (key.length > 2) Font.SMALL else Font.STORY
                 buttons += Button(left + column * columnWidth, top + row * rowHeight, columnWidth, rowHeight, label(key), font = font) { press(key) }
@@ -66,17 +70,33 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
 
     private fun label(key: String) = if (key == ".") app.texts.language.decimalSeparator.toString() else key
 
+    /** The laws take the place of the keys while one is being chosen. If there are too many, the last cell turns the list. */
     private fun layoutList() {
-        formulas.forEachIndexed { index, formula ->
-            buttons += Button(left - drawerWidth + 4, displayTop + (index + 1) * (TOUCH + 2), drawerWidth - 6, TOUCH, text("formula.${formula.id}"), font = Font.TINY) {
-                memory.browsing = false
-                memory.formula = formula
-                memory.fields.clear()
-                formula.inputs.forEach { memory.fields += app.texts.number(it.initial, 0) }
-                memory.field = 0
-                rebuild()
-            }
+        val top = displayTop + DISPLAY + 3
+        val rows = (view.height - top) / TOUCH
+        val cells = rows * LIST_COLUMNS
+        val shown = if (formulas.size <= cells) cells else cells - 1
+        val width = (view.width - view.safeRight - 3 - (left - drawerWidth + 4)) / LIST_COLUMNS
+
+        fun cell(index: Int, label: String, action: () -> Unit) {
+            val x = left - drawerWidth + 4 + index / rows * width
+            buttons += Button(x, top + index % rows * TOUCH, width, TOUCH, label, font = Font.TINY, action = action)
         }
+        val from = memory.firstShown
+        for (index in from until minOf(from + shown, formulas.size)) cell(index - from, text("formula.${formulas[index].id}")) { choose(formulas[index]) }
+        if (formulas.size > cells) cell(cells - 1, text("calc.more")) {
+            memory.firstShown = if (from + shown < formulas.size) from + shown else 0
+            rebuild()
+        }
+    }
+
+    private fun choose(formula: Formula) {
+        memory.browsing = false
+        memory.formula = formula
+        memory.fields.clear()
+        formula.inputs.forEach { memory.fields += app.texts.number(it.initial, 0) }
+        memory.field = 0
+        rebuild()
     }
 
     private fun layoutForm(formula: Formula) {
@@ -201,13 +221,15 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
             val color = if (active) Palette.INK else Palette.GLOW
             Font.STORY.draw(raster, term.symbol, x, y + 10, color)
             Font.SMALL.drawRight(raster, term.unit, right, y + 12, color)
-            Font.STORY.drawRight(raster, memory.fields[index], right - 20, y + 10, color)
+            Font.STORY.drawRight(raster, memory.fields[index], right - unitWidth(term), y + 10, color)
         }
         val y = displayTop + (formula.inputs.size + 1) * (TOUCH + 2) + 4
         Font.STORY_BOLD.draw(raster, formula.result.symbol, x, y + 4, Palette.LAMP)
         Font.SMALL.drawRight(raster, formula.result.unit, right, y + 6, Palette.LAMP)
-        Font.STORY_BOLD.drawRight(raster, resultText, right - 20, y + 4, Palette.CREAM)
+        Font.STORY_BOLD.drawRight(raster, resultText, right - unitWidth(formula.result), y + 4, Palette.CREAM)
     }
+
+    private fun unitWidth(term: Term) = maxOf(20, Font.SMALL.width(term.unit) + 4)
 
     private fun drawTowel(raster: Raster, x: Int, y: Int) {
         raster.fillRect(x, y, 16, 2, Palette.LAMP)
@@ -220,6 +242,9 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
         const val COLUMNS = 7
         const val DISPLAY = 40
         const val DRAWER = 178
+
+        /** Columns of the list of laws. */
+        const val LIST_COLUMNS = 3
 
         /** Longest expression, and longest number in a field of a law. */
         const val MAX_LENGTH = 40

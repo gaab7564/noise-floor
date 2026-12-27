@@ -1,7 +1,6 @@
 package io.github.gaab7564.noisefloor.ui.screens
 
 import io.github.gaab7564.noisefloor.core.story.Line
-import io.github.gaab7564.noisefloor.core.story.Speaker
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Button
 import io.github.gaab7564.noisefloor.ui.Paragraph
@@ -25,7 +24,7 @@ class TranscriptPanel(app: App, private val lines: List<Line>) : Screen(app) {
         val width = view.safeWidth - 110
         var y = 0
         for (line in lines) {
-            val color = if (line.speaker == Speaker.YLVA) Palette.SODIUM else Palette.AURORA
+            val color = StoryScreen.colorOf(line.speaker)
             val words = Paragraph(StoryScreen.spoken(app, line), Font.SMALL, width)
             entries += Entry(text(line.speaker.key), color, words, y)
             y += words.height + 8

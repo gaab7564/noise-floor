@@ -22,6 +22,9 @@ object Acoustics {
     fun distanceFor(levelAtOneMetre: Double, level: Double, barrierLoss: Double = 0.0): Double =
         10.0.pow((levelAtOneMetre - barrierLoss - level) / 20.0)
 
+    /** Hours a day that a person can spend in a noise without harm: every 3 dB more halve them. */
+    fun dailyExposure(level: Double): Double = 8.0 * 2.0.pow((85.0 - level) / 3.0)
+
     /** Uncorrelated sources add their powers, not their decibels. */
     fun sum(a: Double, b: Double): Double = when {
         a == SILENT -> b

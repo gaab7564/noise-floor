@@ -13,6 +13,8 @@ import java.io.IOException
 import java.util.concurrent.Executors
 
 class AndroidPlatform(override val storage: Storage, private val view: View, private val onLeave: () -> Unit) : Platform {
+    override fun now(): Long = System.currentTimeMillis()
+
     /** Haptic feedback, unlike the vibrator, needs no permission and follows the settings of the phone. */
     override fun vibrate(pulse: Pulse) {
         val constant = when (pulse) {

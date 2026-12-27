@@ -20,6 +20,4 @@ tasks.named<Test>("test") {
     // Android does not remove short-lived objects as cleverly as the JVM, so the test that counts them
     // must see them all.
     jvmArgs("-XX:-DoEscapeAnalysis")
-    maxHeapSize = "640m"
-    maxParallelForks = 2
 }

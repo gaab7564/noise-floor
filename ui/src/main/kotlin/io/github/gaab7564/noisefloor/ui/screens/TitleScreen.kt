@@ -1,5 +1,6 @@
 package io.github.gaab7564.noisefloor.ui.screens
 
+import io.github.gaab7564.noisefloor.core.save.Memory
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Button
 import io.github.gaab7564.noisefloor.ui.Screen
@@ -19,10 +20,12 @@ class TitleScreen(app: App) : Screen(app) {
     private lateinit var landscape: Landscape
     private lateinit var logo: Logo
     private var confirming = false
+    private val isDay = app.profile.memory == Memory.DAYLIGHT
+    private val signal = StringBuilder()
 
     override fun layout() {
         app.music(Track.TITLE)
-        landscape = Landscape(view.width, view.height, Hour.NIGHT, aurora = 1f)
+        landscape = if (isDay) Landscape(view.width, view.height, Hour.DAY, aurora = 0f) else Landscape(view.width, view.height, Hour.NIGHT, aurora = 1f)
         logo = Logo(if (view.height >= 260) 6 else 5)
 
         val width = 150
@@ -55,6 +58,38 @@ class TitleScreen(app: App) : Screen(app) {
         rebuild()
     }
 
+    /** One small line that nobody explains. */
+    private fun drawSignal(raster: Raster, x: Int) {
+        val kilometres = (app.platform.now() - app.profile.finishedAt).coerceAtLeast(0L) * SPEED / 1000
+        signal.setLength(0)
+        appendGrouped(kilometres)
+        signal.append(" km · ")
+        appendDelay(kilometres * 10 / LIGHT_SPEED)
+        smallLine(raster, signal, x, view.height - 20, Palette.GLOW)
+    }
+
+    /** Words on the ice, which glitters: they need some shade to stand out. */
+    private fun smallLine(raster: Raster, words: CharSequence, x: Int, y: Int, color: Int) {
+        raster.shadeRect(x - 4, y - 1, Font.SMALL.width(words) + 8, Font.SMALL.height + 2, Palette.INK, 150)
+        Font.SMALL.draw(raster, words, x, y, color)
+    }
+
+    private fun appendGrouped(value: Long) {
+        if (value >= 1000) {
+            appendGrouped(value / 1000)
+            signal.append(' ').append('0' + (value / 100 % 10).toInt()).append('0' + (value / 10 % 10).toInt()).append('0' + (value % 10).toInt())
+        } else signal.append(value)
+    }
+
+    private fun appendDelay(tenths: Long) {
+        val seconds = tenths / 10
+        when {
+            seconds < 60 -> signal.append(seconds).append(app.texts.language.decimalSeparator).append(tenths % 10).append(" s")
+            seconds < 3600 -> signal.append(seconds / 60).append(" min ").append(seconds % 60).append(" s")
+            else -> signal.append(seconds / 3600).append(" h ").append(seconds / 60 % 60).append(" min")
+        }
+    }
+
     override fun back(): Boolean {
         if (confirming) confirm(false) else return false
         return true
@@ -65,7 +100,8 @@ class TitleScreen(app: App) : Screen(app) {
         landscape.draw(raster, app.clock, drift = 8f * sin(app.clock * 0.06f))
         val left = view.safeLeft + 34
         logo.draw(raster, left, 26, app.clock, app.profile.settings.calmEffects)
-        Font.SMALL.draw(raster, text("title.tagline"), left - 14, 26 + logo.height + 22, Palette.LAMP)
+        smallLine(raster, text("title.tagline"), left - 14, 26 + logo.height + 22, Palette.LAMP)
+        if (app.profile.memory == Memory.DISTANCE) drawSignal(raster, left - 14)
         Tape.wear(raster, 0, 0, raster.width, raster.height, app.clock, app.profile.settings.calmEffects)
         if (confirming) {
             val message = text("title.overwrite")
@@ -74,5 +110,11 @@ class TitleScreen(app: App) : Screen(app) {
             raster.fillRect(right - w, buttons[0].y - 28, w, 20, Palette.INK)
             Font.SMALL.draw(raster, message, right - w + 8, buttons[0].y - 24, Palette.CREAM)
         }
+    }
+
+    private companion object {
+        /** Kilometres per second. */
+        const val SPEED = 17
+        const val LIGHT_SPEED = 299_792
     }
 }

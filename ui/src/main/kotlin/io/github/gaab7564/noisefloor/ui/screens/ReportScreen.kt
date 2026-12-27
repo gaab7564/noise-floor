@@ -1,5 +1,6 @@
 package io.github.gaab7564.noisefloor.ui.screens
 
+import io.github.gaab7564.noisefloor.core.sim.Act
 import io.github.gaab7564.noisefloor.core.sim.RunLog
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Button
@@ -24,12 +25,15 @@ class ReportScreen(app: App, private val log: RunLog) : Screen(app) {
     private var scope: Scope? = null
     private lateinit var facts: Paragraph
     private lateinit var comment: Paragraph
+    private var habit: Paragraph? = null
 
     private val left get() = view.safeLeft + 12
     private val right get() = view.width - view.safeRight - 12
 
     /** The sheet of paper on the right; the numbers take the rest. */
-    private val paperWidth get() = (view.safeWidth * 43 / 100).coerceIn(180, 250)
+    private val paperWidth get() = (view.safeWidth * 43 / 100).coerceIn(212, 250)
+    private val paperTop get() = if (view.height < 260) 6 else 12
+    private val paperHeight get() = view.height - 2 * paperTop
     private val columnWidth get() = right - paperWidth - 10 - left
 
     override fun layout() {
@@ -52,40 +56,81 @@ class ReportScreen(app: App, private val log: RunLog) : Screen(app) {
             Row(listOf(text("report.fastest"), "${par.seconds} s", kilojoules(par.joules))),
             Row(listOf(text("report.leanest"), "${par.leanSeconds} s", kilojoules(par.leanJoules))),
         )
-        val approaches = mission.sensors.indices.map { index ->
-            val closest = log.closest(index)
-            val id = mission.sensors[index].id
-            if (closest == null) app.texts.format("report.closest.none", id)
-            else app.texts.format("report.closest.value", id, app.texts.number(closest.margin, 1), closest.tick)
+        // The most interesting ones are enough: the paper is not endless.
+        val burned = if (app.profile.failures > 0) listOf(note(app.texts.format("report.attempts", app.profile.failures))) else emptyList()
+        var room = view.height - TOUCH - 12 - notesTop - burned.sumOf { it.height + NOTE_GAP }
+        val approaches = mission.sensors.indices.sortedByDescending { nearness(it) }.map { it to note(describeApproach(it)) }.takeWhile { (_, words) ->
+            room -= words.height + NOTE_GAP
+            room >= 0
         }
-        val burned = if (app.profile.failures > 0) listOf(app.texts.format("report.attempts", app.profile.failures)) else emptyList()
-        notes = (approaches + burned).map { Paragraph(it, Font.SMALL, columnWidth) }
+        notes = approaches.take(MAX_APPROACHES).sortedBy { it.first }.map { it.second } + burned
 
-        val closest = mission.sensors.indices.mapNotNull { log.closest(it) }.minByOrNull { it.margin }
-        val margin = closest?.margin ?: Double.MAX_VALUE
+        // A sensor that tripped on purpose was not close to its limit: it was over it.
+        val silent = mission.sensors.indices.filter { (log.closest(it)?.margin ?: 0.0) > 0.0 }
+        val closest = silent.maxByOrNull { nearness(it) }?.let { log.closest(it) }
+        val nearness = closest?.let { nearness(it.sensor) } ?: 0f
         val key = "brandt.${mission.number}"
-        val distance = if (margin < 1.0) "close" else if (margin < 3.0) "medium" else "far"
-        facts = Paragraph(
-            app.texts.format(
-                "$key.facts", closest?.let { mission.sensors[it.sensor].id } ?: "-",
-                closest?.let { app.texts.number(it.margin, 1) } ?: "-", closest?.tick ?: "-",
-            ),
-            Font.SMALL, paperWidth - 24,
-        )
+        val distance = if (nearness > 0.87f) "close" else if (nearness > 0.62f) "medium" else "far"
+        val measured = closest?.let { "\n" + app.texts.format("brandt.closest", mission.sensors[it.sensor].id, reading(it.sensor, it.margin), it.tick) }
+        facts = Paragraph(text("$key.facts") + measured.orEmpty(), Font.SMALL, paperWidth - 24)
         comment = Paragraph(text("$key.$distance"), Font.SMALL, paperWidth - 24)
+        val written = facts.height + comment.height
+        habit = describeHabit()?.let { Paragraph(it, Font.SMALL, paperWidth - 24) }?.takeIf { written + it.height + PAPER_FIXED <= paperHeight }
+    }
+
+    /**
+     * One more remark about how the plan was carried out, if something in it stands out. When several things do,
+     * different missions pick different ones: whoever always plays in the same way still reads something new.
+     */
+    private fun describeHabit(): String? {
+        if (mission.number == MISSION_WITH_OWN_REMARKS) return null
+        val seconds = log.strides.groupingBy { it.act }.eachCount()
+        val failures = app.profile.failures
+        val habits = listOfNotNull(
+            ("fast" to log.ticks).takeIf { log.ticks <= mission.par.seconds },
+            ("burned" to failures).takeIf { failures >= 2 },
+            ("run" to (seconds[Act.RUN] ?: 0)).takeIf { it.second >= 3 },
+            ("wait" to (seconds[Act.WAIT] ?: 0)).takeIf { it.second >= 6 },
+            ("creep" to (seconds[Act.CREEP] ?: 0)).takeIf { it.second >= 10 },
+        )
+        if (habits.isEmpty()) return null
+        val (name, number) = habits[mission.number / REMARKS % habits.size]
+        return app.texts.format("brandt.habit.$name.${mission.number % REMARKS}", number)
+    }
+
+    private fun note(words: String) = Paragraph(words, Font.SMALL, columnWidth)
+
+    private val notesTop get() = 34 + rows.size * ROW + 6
+
+    /** 1 for a sensor that reached its threshold, 0 for one that never came near it. */
+    private fun nearness(sensor: Int): Float = log.closest(sensor)?.let { Meter.of(mission.sensors[sensor]).closeness(it.margin) } ?: 0f
+
+    private fun describeApproach(sensor: Int): String {
+        val closest = log.closest(sensor)
+        val id = mission.sensors[sensor].id
+        return when {
+            closest == null -> app.texts.format("report.closest.none", id)
+            closest.margin <= 0.0 -> app.texts.format("report.closest.tripped", id, (1..log.ticks).count { log.tripped[it - 1][sensor] })
+            else -> app.texts.format("report.closest.value", id, reading(sensor, closest.margin), closest.tick)
+        }
+    }
+
+    /** A value of a sensor with its unit. */
+    private fun reading(sensor: Int, value: Double): String {
+        val meter = Meter.of(mission.sensors[sensor])
+        return app.texts.number(value, meter.decimals) + " " + meter.unit
     }
 
     private fun describeFailure() {
         val sensor = log.culprits.first()
-        val unit = playback.meters[sensor].unit
         rows = listOf(
-            Row(listOf(text("report.sensor"), mission.sensors[sensor].id)),
+            Row(listOf(text("report.sensor"), log.culprits.joinToString(" + ") { mission.sensors[it].id })),
             Row(listOf(text("report.second"), log.alarmTick.toString())),
-            Row(listOf(text("report.measured"), app.texts.number(log.values[log.alarmTick - 1][sensor], 1) + " " + unit)),
-            Row(listOf(text("report.limit"), app.texts.number(log.limits[log.alarmTick - 1][sensor], 1) + " " + unit)),
+            Row(listOf(text("report.measured"), reading(sensor, log.values[log.alarmTick - 1][sensor]))),
+            Row(listOf(text("report.limit"), reading(sensor, log.limits[log.alarmTick - 1][sensor]))),
         )
         notes = listOf(Paragraph(text("report.ylva"), Font.SMALL, columnWidth))
-        scope = Scope(playback, sensor)
+        scope = playback.channelOf(sensor)?.let { Scope(it) }
     }
 
     private fun kilojoules(joules: Int) = app.texts.number(joules / 1000.0, 2) + " kJ"
@@ -116,20 +161,20 @@ class ReportScreen(app: App, private val log: RunLog) : Screen(app) {
                 Font.SMALL.drawRight(raster, row.cells[column], end, y, color)
             }
             raster.horizontal(left, y + 14, columnWidth, Palette.INDIGO)
-            y += 18
+            y += ROW
         }
-        y += 6
+        y = notesTop
         for (index in notes.indices) {
             notes[index].draw(raster, left, y, Palette.CREAM)
-            y += notes[index].height + 4
+            y += notes[index].height + NOTE_GAP
         }
     }
 
     /** The analyst's page, still in the light of their desk lamp. */
     private fun paintPaper(raster: Raster) {
         val x = right - paperWidth
-        val top = if (view.height < 260) 6 else 12
-        val height = view.height - 2 * top
+        val top = paperTop
+        val height = paperHeight
         raster.fillRect(x + 4, top + 4, paperWidth, height, Palette.INK)
         raster.fillRect(x, top, paperWidth, height, Palette.CREAM)
         for (level in 1..4) raster.ditherRect(x, top + height - level * 14, paperWidth, 14, Palette.LAMP, 6 - level)
@@ -142,6 +187,12 @@ class ReportScreen(app: App, private val log: RunLog) : Screen(app) {
         val y = top + 33 + facts.height + 6
         raster.horizontal(x + 12, y - 4, paperWidth - 24, Palette.MIST)
         comment.draw(raster, x + 12, y + 2, Palette.INK)
+        habit?.draw(raster, x + 12, y + 2 + comment.height + 6, Palette.INK)
+        if (facts.height + comment.height + PAPER_FIXED > paperHeight) {
+            // A long report on a small screen leaves no room for the signature at the bottom.
+            Font.SMALL.drawRight(raster, text("brandt.sign"), x + paperWidth - 12, top + 14, Palette.INDIGO)
+            return
+        }
         Font.STORY.drawRight(raster, text("brandt.sign"), x + paperWidth - 14, top + height - 21, Palette.INDIGO)
         val signature = x + paperWidth - 14 - Font.STORY.width(text("brandt.sign"))
         raster.line(signature - 6, top + height - 5, x + paperWidth - 20, top + height - 7, Palette.INDIGO)
@@ -155,7 +206,23 @@ class ReportScreen(app: App, private val log: RunLog) : Screen(app) {
     }
 
     private companion object {
+        /** How many ways there are to remark on each habit. */
+        const val REMARKS = 3
+
+        /** Height of a row of the table. */
+        const val ROW = 18
+        const val NOTE_GAP = 4
+
         /** Enough to see the crossing without losing the seconds before it. */
         const val TRACE_ZOOM = 0.55f
+
+        /** Height of the page that is not text: heading, spaces and signature. */
+        const val PAPER_FIXED = 33 + 8 + 6 + 24
+
+        /** This report has so much to say that nothing is added to it. */
+        const val MISSION_WITH_OWN_REMARKS = 8
+
+        /** Sensors listed after a success. */
+        const val MAX_APPROACHES = 4
     }
 }

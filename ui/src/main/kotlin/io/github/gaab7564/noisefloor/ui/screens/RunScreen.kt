@@ -27,7 +27,7 @@ import kotlin.math.sin
  */
 class RunScreen(app: App, private val log: RunLog) : Screen(app) {
     private val playback = Playback(log)
-    private val scopes = log.mission.sensors.indices.map { Scope(playback, it) }
+    private val scopes = playback.channels.map { Scope(it) }
 
     private lateinit var stage: Stage
     private var now = 0f
@@ -73,7 +73,7 @@ class RunScreen(app: App, private val log: RunLog) : Screen(app) {
             return
         }
         val moment = playback.momentBetween(now - 0.7f, now + 0.8f + 0.7f * speed)
-        if (moment != null) focus = moment.sensor
+        if (moment != null) focus = moment.channel
         zoom += ((if (moment != null) 1f else 0f) - zoom) * (seconds * 5f).coerceAtMost(1f)
 
         val before = now
@@ -82,7 +82,7 @@ class RunScreen(app: App, private val log: RunLog) : Screen(app) {
         if (log.succeeded && playback.momentBetween(before, now) != null) app.play(Effect.GRAZE)
 
         val ahead = playback.nearest(now + 0.6f)
-        settle(seconds, playback.closeness(ahead, now + 0.6f))
+        settle(seconds, playback.channels[ahead].closeness(now + 0.6f))
         if (now >= playback.end) finish()
     }
 
@@ -115,7 +115,7 @@ class RunScreen(app: App, private val log: RunLog) : Screen(app) {
     private fun paintTape(raster: Raster) {
         val calm = app.profile.settings.calmEffects
         raster.window(0, 0, tapeWidth, view.height)
-        stage.draw(raster, log, now, app.clock, if (calm) 0f else tension)
+        stage.draw(raster, playback, now, app.clock, if (calm) 0f else tension)
         if (hasEnded && !log.succeeded) paintAlarm(raster, calm)
         raster.fullWindow()
         Tape.wear(raster, 0, 0, tapeWidth, view.height, app.clock, calm)
@@ -161,18 +161,19 @@ class RunScreen(app: App, private val log: RunLog) : Screen(app) {
     }
 
     private fun paintReadout(raster: Raster, x: Int, y: Int, width: Int) {
-        val sensor = if (zoom > 0.5f) focus else playback.nearest(now)
-        val margin = playback.margin(sensor, now)
-        val meter = playback.meters[sensor]
+        val channel = playback.channels[if (zoom > 0.5f) focus else playback.nearest(now)]
+        val margin = channel.margin(now)
+        val meter = channel.meter
         val isHeard = margin < meter.span
         val color = if (margin <= 0.0) Palette.ALARM else if (margin < meter.near) Palette.SODIUM else Palette.GLOW
         raster.fillRect(x, y, width, READOUT, Palette.INK)
         Font.TINY.draw(raster, text(if (!isHeard) "run.quiet" else if (margin <= 0.0) "run.above" else "run.below"), x + 4, y + 4, Palette.MIST)
-        val tenths = if (isHeard) abs(margin * 10).roundToInt() else 9999
-        val right = x + width - 34
-        Segments.drawTenths(raster, tenths, right, y + 16, 16, 28, color, Palette.NIGHT)
+        val shift = if (meter.decimals == 0) 1 else if (meter.decimals == 1) 10 else 100
+        val digits = if (isHeard) abs(margin * shift).roundToInt() else Int.MAX_VALUE
+        val right = x + width - 40
+        Segments.draw(raster, digits, meter.decimals, right, y + 16, 16, 28, color, Palette.NIGHT, app.texts.language.decimalSeparator == ',')
         Font.SMALL.draw(raster, meter.unit, right + 6, y + 31, Palette.MIST)
-        Font.SMALL.draw(raster, log.mission.sensors[sensor].id, right + 6, y + 16, if (isHeard) color else Palette.MOSS)
+        Font.SMALL.draw(raster, channel.id, right + 6, y + 16, if (isHeard) color else Palette.MOSS)
     }
 
     private companion object {

@@ -9,6 +9,9 @@ enum class Pulse { TOUCH, HOLD, ALARM }
 interface Platform {
     val storage: Storage
 
+    /** Milliseconds since 1970. */
+    fun now(): Long
+
     fun vibrate(pulse: Pulse)
 
     /** Called when the player goes back from the title. */

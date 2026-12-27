@@ -13,6 +13,8 @@ import io.github.gaab7564.noisefloor.core.solver.Solver
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Button
 import io.github.gaab7564.noisefloor.ui.Touch
+import io.github.gaab7564.noisefloor.ui.gfx.Icons
+import io.github.gaab7564.noisefloor.ui.screens.NumberPanel
 import io.github.gaab7564.noisefloor.ui.screens.PlanScreen
 
 /** Plays through the screen like a person: it only touches what is drawn there. */
@@ -41,13 +43,6 @@ class Robot(val app: App) {
         app.touch(Touch.UP, x, y)
     }
 
-    /** Skips a conversation, accepting the callsign that is proposed. */
-    fun skipStory() {
-        press("story.skip")
-        if (has("common.ok")) press("common.ok")
-        app.play(0.5f)
-    }
-
     fun tapCell(cell: Int) {
         val map = (app.top as PlanScreen).map
         tap(map.centerX(cell), map.centerY(cell))
@@ -60,10 +55,32 @@ class Robot(val app: App) {
                 press("act.${step.pace.name.lowercase()}")
                 tapCell(step.target)
             }
-            is Step.Hold -> repeat(step.seconds) { press("act.wait") }
-            is Step.Use -> press("act.use")
+            is Step.Hold -> if (step.act == Act.TRANSMIT) transmit(step) else repeat(step.seconds) { press("act.${step.act.name.lowercase()}") }
+            is Step.Use -> use(step)
         }
     }
+
+    private fun transmit(step: Step.Hold) {
+        press("act.transmit")
+        pressLabel(step.setting.toString())
+        val more = app.top.controls.last { it.icon == Icons.RIGHT }
+        repeat(step.seconds - 1) { press(more) }
+        press("common.ok")
+    }
+
+    /** Devices that ask for a number open a keypad. */
+    private fun use(step: Step.Use) {
+        press("act.use")
+        if (app.top is NumberPanel) type(step.setting.toString())
+    }
+
+    /** Types a number on a keypad and confirms it. */
+    fun type(number: String) {
+        for (digit in number) pressLabel(digit.toString())
+        press("common.ok")
+    }
+
+    fun pressLabel(label: String) = press(app.top.controls.first { it.label == label })
 }
 
 /** Finds the steps a player would write to obtain [strides]: as few as possible. */
@@ -80,8 +97,8 @@ fun stepsFor(mission: Mission, strides: List<Stride>): List<Step> {
             index = end
         } else {
             var end = index
-            while (end < strides.size && strides[end].act == act && strides[end].device < 0) end++
-            if (act == Act.USE) steps += Step.Use(strides[end++].device) else steps += Step.Hold(act, end - index)
+            while (end < strides.size && strides[end].act == act && strides[end].setting == strides[index].setting && strides[end].device < 0) end++
+            if (act == Act.USE) steps += strides[end++].let { Step.Use(it.device, it.setting) } else steps += Step.Hold(act, end - index, strides[index].setting)
             index = end
         }
     }
@@ -112,5 +129,5 @@ fun carelessPlan(mission: Mission, good: List<Step>): List<Step> {
     }
 }
 
-/** The safest quick plan, as a list of steps. */
-fun goodPlan(mission: Mission): List<Step> = stepsFor(mission, checkNotNull(Solver(mission, Guard.STANDARD).solve().fastest).strides)
+/** The safest quick plan. Looking for it can take some seconds. */
+fun findPlan(mission: Mission): List<Step> = stepsFor(mission, checkNotNull(Solver(mission, Guard.STANDARD).solve().fastest).strides)
