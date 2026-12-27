@@ -24,7 +24,7 @@ enum class Effect(private val seconds: Float, private val wave: (t: Float, noise
     }),
     LAUNCH(9f, { t, noise ->
         val swell = (t / 1.2f).coerceAtMost(1f) * (1f - t / 9f)
-        swell * (0.5f * noise + 0.22f * tone(38f, t) + 0.12f * tone(55f + 3f * sin(t * 2.2f), t))
+        swell * (0.34f * noise + 0.2f * tone(38f, t) + 0.1f * tone(55f + 3f * sin(t * 2.2f), t))
     }),
     TAPE(0.35f, { t, noise -> 0.14f * noise * sin(PI.toFloat() * t / 0.35f) + 0.1f * square(60f, t) * exp(-t * 20f) }),
     ;
