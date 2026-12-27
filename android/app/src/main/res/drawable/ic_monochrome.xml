@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same drawing in one colour, for themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,27h6v3h-6zM9,27h12v3h-12zM24,27h12v3h-12zM39,27h12v3h-12zM54,27h12v3h-12zM69,27h12v3h-12zM84,27h12v3h-12zM99,27h9v3h-9zM0,30h6v3h-6zM9,30h12v3h-12zM24,30h12v3h-12zM39,30h12v3h-12zM54,30h12v3h-12zM69,30h12v3h-12zM84,30h12v3h-12zM99,30h9v3h-9zM48,39h12v3h-12zM48,42h15v3h-15zM48,45h18v3h-18zM48,48h6v3h-6zM57,48h9v3h-9zM45,51h9v3h-9zM60,51h9v3h-9zM45,54h6v3h-6zM60,54h9v3h-9zM42,57h9v3h-9zM63,57h9v3h-9zM42,60h6v3h-6zM63,60h9v3h-9zM39,63h9v3h-9zM66,63h9v3h-9zM36,66h9v3h-9zM66,66h12v3h-12zM15,69h27v3h-27zM69,69h24v3h-24zM15,72h24v3h-24zM72,72h21v3h-21z" />
+</vector>

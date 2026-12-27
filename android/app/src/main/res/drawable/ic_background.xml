@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An aurora over a dark floor. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#10142B"
+        android:pathData="M0,0h108v108h-108z" />
+    <path
+        android:fillColor="#07080F"
+        android:pathData="M0,75h108v3h-108zM0,78h108v3h-108zM0,81h108v3h-108zM0,84h108v3h-108zM0,87h108v3h-108zM0,90h108v3h-108zM0,93h108v3h-108zM0,96h108v3h-108zM0,99h108v3h-108zM0,102h108v3h-108zM0,105h108v3h-108z" />
+    <path
+        android:fillColor="#0E3B3A"
+        android:pathData="M48,0h3v3h-3zM54,0h3v3h-3zM60,0h3v3h-3zM66,0h3v3h-3zM72,0h3v3h-3zM51,3h3v3h-3zM63,3h3v3h-3zM36,6h3v3h-3zM42,6h3v3h-3zM48,6h3v3h-3zM54,6h3v3h-3zM60,6h3v3h-3zM66,6h3v3h-3zM72,6h3v3h-3zM78,6h3v3h-3zM45,9h3v3h-3zM51,9h3v3h-3zM57,9h3v3h-3zM63,9h3v3h-3zM69,9h3v3h-3zM0,12h3v3h-3zM6,12h3v3h-3zM12,12h3v3h-3zM18,12h3v3h-3zM24,12h3v3h-3zM30,12h3v3h-3zM36,12h12v3h-12zM51,12h3v3h-3zM57,12h3v3h-3zM63,12h3v3h-3zM69,12h3v3h-3zM75,12h6v3h-6zM84,12h3v3h-3zM90,12h3v3h-3zM96,12h3v3h-3zM102,12h3v3h-3zM3,15h3v3h-3zM15,15h3v3h-3zM27,15h3v3h-3zM33,15h3v3h-3zM39,15h3v3h-3zM45,15h6v3h-6zM57,15h6v3h-6zM69,15h3v3h-3zM75,15h3v3h-3zM81,15h3v3h-3zM87,15h3v3h-3zM99,15h3v3h-3zM0,18h3v3h-3zM6,18h3v3h-3zM12,18h3v3h-3zM18,18h3v3h-3zM24,18h3v3h-3zM33,18h3v3h-3zM39,18h3v3h-3zM45,18h6v3h-6zM57,18h6v3h-6zM69,18h3v3h-3zM75,18h3v3h-3zM81,18h6v3h-6zM90,18h3v3h-3zM96,18h3v3h-3zM102,18h3v3h-3zM3,21h3v3h-3zM9,21h3v3h-3zM15,21h3v3h-3zM21,21h3v3h-3zM27,21h3v3h-3zM33,21h3v3h-3zM39,21h3v3h-3zM45,21h3v3h-3zM51,21h3v3h-3zM57,21h3v3h-3zM63,21h3v3h-3zM69,21h3v3h-3zM75,21h3v3h-3zM81,21h3v3h-3zM87,21h3v3h-3zM93,21h3v3h-3zM99,21h3v3h-3zM105,21h3v3h-3zM3,24h3v3h-3zM9,24h3v3h-3zM15,24h3v3h-3zM21,24h3v3h-3zM27,24h3v3h-3zM33,24h3v3h-3zM39,24h6v3h-6zM48,24h3v3h-3zM54,24h3v3h-3zM60,24h3v3h-3zM66,24h3v3h-3zM75,24h3v3h-3zM81,24h3v3h-3zM87,24h3v3h-3zM93,24h3v3h-3zM99,24h3v3h-3zM105,24h3v3h-3zM3,27h3v3h-3zM9,27h6v3h-6zM21,27h3v3h-3zM27,27h3v3h-3zM33,27h3v3h-3zM39,27h3v3h-3zM75,27h3v3h-3zM81,27h3v3h-3zM87,27h3v3h-3zM93,27h6v3h-6zM105,27h3v3h-3zM0,30h3v3h-3zM9,30h6v3h-6zM21,30h6v3h-6zM30,30h3v3h-3zM36,30h3v3h-3zM72,30h3v3h-3zM78,30h3v3h-3zM84,30h3v3h-3zM93,30h6v3h-6zM105,30h3v3h-3zM3,33h3v3h-3zM9,33h3v3h-3zM15,33h3v3h-3zM21,33h3v3h-3zM93,33h3v3h-3zM99,33h3v3h-3zM105,33h3v3h-3zM0,36h3v3h-3zM6,36h3v3h-3zM12,36h3v3h-3zM18,36h3v3h-3zM24,36h3v3h-3zM90,36h3v3h-3zM96,36h3v3h-3zM102,36h3v3h-3zM15,39h3v3h-3zM99,39h3v3h-3z" />
+    <path
+        android:fillColor="#1E7F63"
+        android:pathData="M48,12h3v3h-3zM54,12h3v3h-3zM60,12h3v3h-3zM66,12h3v3h-3zM72,12h3v3h-3zM51,15h3v3h-3zM63,15h3v3h-3zM30,18h3v3h-3zM36,18h3v3h-3zM42,18h3v3h-3zM54,18h3v3h-3zM66,18h3v3h-3zM72,18h3v3h-3zM78,18h3v3h-3zM0,24h3v3h-3zM6,24h3v3h-3zM12,24h3v3h-3zM18,24h3v3h-3zM24,24h3v3h-3zM30,24h3v3h-3zM36,24h3v3h-3zM72,24h3v3h-3zM78,24h3v3h-3zM84,24h3v3h-3zM90,24h3v3h-3zM96,24h3v3h-3zM102,24h3v3h-3zM15,27h3v3h-3zM99,27h3v3h-3zM6,30h3v3h-3zM18,30h3v3h-3zM90,30h3v3h-3zM102,30h3v3h-3z" />
+</vector>
