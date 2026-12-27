@@ -1,5 +1,6 @@
 package io.github.gaab7564.noisefloor.app
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.Build
 import android.os.Bundle
@@ -34,6 +35,7 @@ class MainActivity : Activity() {
     /** Since Android 13 the callback registered in [onCreate] is used instead. */
     @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    @SuppressLint("GestureBackNavigation")
     override fun onBackPressed() = game.back()
 
     override fun onResume() {

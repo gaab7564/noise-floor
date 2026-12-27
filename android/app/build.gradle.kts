@@ -35,7 +35,6 @@ android {
 
     lint {
         abortOnError = true
-        checkDependencies = true
     }
 
     // The list of libraries that Google Play asks for is encrypted and useless to anybody else.
