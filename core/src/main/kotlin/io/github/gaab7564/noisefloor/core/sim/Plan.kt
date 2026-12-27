@@ -90,6 +90,7 @@ object Strides {
  */
 class CompiledPlan(
     val mission: Mission,
+    val steps: List<Step>,
     val strides: List<Stride>,
     val starts: IntArray,
     val issue: PlanIssue,
@@ -159,9 +160,9 @@ class CompiledPlan(
             }
             starts[steps.size] = strides.size
 
-            val plan = CompiledPlan(mission, strides, starts, issue, issueStep)
+            val plan = CompiledPlan(mission, steps.toList(), strides, starts, issue, issueStep)
             if (issue != PlanIssue.NONE) return plan
-            return CompiledPlan(mission, strides, starts, overallIssue(plan), -1)
+            return CompiledPlan(mission, plan.steps, strides, starts, overallIssue(plan), -1)
         }
 
         private fun overallIssue(plan: CompiledPlan): PlanIssue {

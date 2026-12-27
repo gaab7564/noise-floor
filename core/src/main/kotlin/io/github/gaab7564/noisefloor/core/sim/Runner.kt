@@ -40,7 +40,7 @@ enum class Act(val sound: Double, val heat: Int, val draw: Int) {
  * @property device index of the device whose use is completed at the end of this second, or -1
  * @property milliwatts transmitted power
  */
-class Stride(val act: Act, val via: Int, val to: Int, val device: Int = -1, val milliwatts: Int = 0)
+data class Stride(val act: Act, val via: Int, val to: Int, val device: Int = -1, val milliwatts: Int = 0)
 
 /** Everything that changes during a run. Kept mutable and small because the solver steps millions of them. */
 class RunState(analogCount: Int) {
