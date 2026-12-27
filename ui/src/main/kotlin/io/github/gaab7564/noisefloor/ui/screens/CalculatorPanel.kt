@@ -1,0 +1,243 @@
+package io.github.gaab7564.noisefloor.ui.screens
+
+import io.github.gaab7564.noisefloor.core.calc.Expression
+import io.github.gaab7564.noisefloor.core.calc.Formula
+import io.github.gaab7564.noisefloor.core.text.Texts
+import io.github.gaab7564.noisefloor.ui.App
+import io.github.gaab7564.noisefloor.ui.Button
+import io.github.gaab7564.noisefloor.ui.Screen
+import io.github.gaab7564.noisefloor.ui.Skins
+import io.github.gaab7564.noisefloor.ui.TOUCH
+import io.github.gaab7564.noisefloor.ui.gfx.Font
+import io.github.gaab7564.noisefloor.ui.gfx.Palette
+import io.github.gaab7564.noisefloor.ui.gfx.Raster
+import java.math.BigDecimal
+import java.math.MathContext
+import kotlin.math.abs
+
+/** What is written on the calculator. It is kept while the game is open, so closing the panel loses nothing. */
+class CalculatorMemory {
+    var expression = ""
+    var last = 0.0
+    var formula: Formula? = null
+
+    /** Text of each field of the open formula. */
+    val fields = ArrayList<String>()
+    var field = 0
+    var browsing = false
+}
+
+/**
+ * A scientific calculator with the laws of the manual ready to be filled in. It covers the right side of
+ * the screen, so the map stays visible.
+ */
+class CalculatorPanel(app: App, private val memory: CalculatorMemory, private val formulas: List<Formula>) : Screen(app) {
+    private var left = 0
+    private var displayTop = 0
+    private var result: Double? = null
+
+    /** While positive, the answer deserves a towel. */
+    private var towel = 0f
+
+    override val isPanel get() = true
+
+    private val columnWidth get() = ((view.safeWidth - DRAWER) / COLUMNS).coerceIn(TOUCH, 40)
+    private val drawerWidth get() = minOf(DRAWER, view.safeWidth - columnWidth * COLUMNS)
+
+    override fun layout() {
+        val rowHeight = ((view.height - DISPLAY - 14) / ROWS.size).coerceIn(TOUCH, 42)
+        left = view.width - view.safeRight - columnWidth * COLUMNS - 3
+        val top = view.height - rowHeight * ROWS.size - 3
+        displayTop = top - DISPLAY - 3
+        ROWS.forEachIndexed { row, keys ->
+            keys.forEachIndexed { column, key ->
+                val font = if (key.length > 2) Font.SMALL else Font.STORY
+                buttons += Button(left + column * columnWidth, top + row * rowHeight, columnWidth, rowHeight, label(key), font = font) { press(key) }
+            }
+        }
+        buttons += Button(view.width - view.safeRight - 2 * 40 - 3, displayTop, 40, DISPLAY, "C", font = Font.STORY) { press("C") }
+        buttons += Button(view.width - view.safeRight - 40 - 3, displayTop, 40, DISPLAY, "×", font = Font.STORY) { app.close() }
+        buttons += Button(left - drawerWidth + 4, displayTop, drawerWidth - 6, TOUCH, text(if (isDrawerOpen) "calc.keys" else "calc.formulas"), skin = Skins.MAIN) { toggle() }
+        if (memory.browsing) layoutList() else memory.formula?.let { layoutForm(it) }
+        refresh()
+    }
+
+    private val isDrawerOpen get() = memory.browsing || memory.formula != null
+
+    private fun label(key: String) = if (key == ".") app.texts.language.decimalSeparator.toString() else key
+
+    private fun layoutList() {
+        formulas.forEachIndexed { index, formula ->
+            buttons += Button(left - drawerWidth + 4, displayTop + (index + 1) * (TOUCH + 2), drawerWidth - 6, TOUCH, text("formula.${formula.id}"), font = Font.TINY) {
+                memory.browsing = false
+                memory.formula = formula
+                memory.fields.clear()
+                formula.inputs.forEach { memory.fields += app.texts.number(it.initial, 0) }
+                memory.field = 0
+                rebuild()
+            }
+        }
+    }
+
+    private fun layoutForm(formula: Formula) {
+        formula.inputs.forEachIndexed { index, _ ->
+            buttons += Button(left - drawerWidth + 4, displayTop + (index + 1) * (TOUCH + 2), drawerWidth - 6, TOUCH, "", isSelected = { memory.field == index }) {
+                memory.field = index
+                freshField = true
+                refresh()
+            }
+        }
+    }
+
+    /** The first key pressed in a field replaces its content, as on a real form. */
+    private var freshField = true
+
+    private fun toggle() {
+        if (isDrawerOpen) {
+            memory.browsing = false
+            memory.formula = null
+        } else {
+            memory.browsing = true
+        }
+        rebuild()
+    }
+
+    private var entry: String
+        get() = if (memory.formula != null) memory.fields[memory.field] else memory.expression
+        set(value) {
+            if (memory.formula != null) memory.fields[memory.field] = value else memory.expression = value
+        }
+
+    private fun press(key: String) {
+        when (key) {
+            "C" -> entry = ""
+            "←" -> entry = withoutLastKey(entry)
+            "=" -> {
+                conclude()
+                return
+            }
+            "LAST" -> type(app.texts.precise(memory.last))
+            "10^x" -> type("10^(")
+            "x²" -> type("^2")
+            "e^x" -> type("exp(")
+            "log", "ln", "√" -> type("$key(")
+            "." -> type(app.texts.language.decimalSeparator.toString())
+            else -> type(key)
+        }
+        freshField = false
+        refresh()
+    }
+
+    /** Takes away a function name together with its bracket, because they were typed with one key. */
+    private fun withoutLastKey(text: String): String =
+        if (text.endsWith("(")) text.dropLast(1).trimEnd { it.isLetter() || it == '√' } else text.dropLast(1)
+
+    private fun type(text: String) {
+        if (memory.formula != null && freshField) entry = ""
+        val limit = if (memory.formula == null) MAX_LENGTH else FIELD_LENGTH
+        if (entry.length + text.length <= limit) entry += text
+    }
+
+    /** Computes the expression, or moves to the next field of the form. */
+    private fun conclude() {
+        if (memory.formula != null) {
+            memory.field = (memory.field + 1) % memory.fields.size
+            freshField = true
+        } else {
+            val value = Expression.evaluate(memory.expression) ?: return
+            memory.last = value
+            memory.expression = app.texts.precise(value)
+            celebrate(value)
+        }
+        refresh()
+    }
+
+    private fun celebrate(value: Double) {
+        if (abs(value - 42.0) < 1e-9) towel = 1f
+    }
+
+    private fun refresh() {
+        val formula = memory.formula
+        result = if (formula == null) Expression.evaluate(memory.expression) else {
+            val values = memory.fields.map { Expression.evaluate(it) }
+            if (values.any { it == null }) null else formula.compute(DoubleArray(values.size) { values[it]!! }).takeIf { it.isFinite() }
+        }
+        if (formula != null) result?.let {
+            if (it != memory.last) celebrate(it)
+            memory.last = it
+        }
+        resultText = result?.let { app.texts.precise(it) } ?: text("calc.error")
+    }
+
+    private var resultText = ""
+
+    override fun update(seconds: Float) {
+        towel = (towel - seconds).coerceAtLeast(0f)
+    }
+
+    override fun paint(raster: Raster) {
+        val panelLeft = if (isDrawerOpen) left - drawerWidth else left
+        raster.fillRect(panelLeft, displayTop - 4, view.width - panelLeft, view.height - displayTop + 4, Palette.INK)
+        raster.frame(panelLeft, displayTop - 4, view.width - view.safeRight - panelLeft, view.height - displayTop + 4, Palette.MOSS)
+        val width = view.width - view.safeRight - 2 * 40 - 6 - left
+        raster.fillRect(left + 2, displayTop, width, DISPLAY, Palette.PINE)
+        // Only the end of a long expression fits on the display.
+        val typed = entry
+        val from = (typed.length - (width - 8) / Font.SMALL.advance).coerceAtLeast(0)
+        val end = Font.SMALL.draw(raster, typed, left + 6, displayTop + 3, Palette.GLOW, from)
+        if (app.clock % 1f < 0.5f) raster.fillRect(end, displayTop + 13, 5, 1, Palette.GLOW)
+        if (memory.formula == null) Font.LARGE.drawRight(raster, resultText, left + width - 4, displayTop + 17, Palette.CREAM)
+        if (towel > 0f) drawTowel(raster, left + 8, displayTop + 18)
+    }
+
+    override fun paintOver(raster: Raster) {
+        val formula = memory.formula ?: return
+        val x = left - drawerWidth + 12
+        val right = left - 10
+        for (index in formula.inputs.indices) {
+            val term = formula.inputs[index]
+            val y = displayTop + (index + 1) * (TOUCH + 2)
+            val active = memory.field == index
+            val color = if (active) Palette.INK else Palette.GLOW
+            Font.STORY.draw(raster, term.symbol, x, y + 10, color)
+            Font.SMALL.drawRight(raster, term.unit, right, y + 12, color)
+            Font.STORY.drawRight(raster, memory.fields[index], right - 20, y + 10, color)
+        }
+        val y = displayTop + (formula.inputs.size + 1) * (TOUCH + 2) + 4
+        Font.STORY_BOLD.draw(raster, formula.result.symbol, x, y + 4, Palette.LAMP)
+        Font.SMALL.drawRight(raster, formula.result.unit, right, y + 6, Palette.LAMP)
+        Font.STORY_BOLD.drawRight(raster, resultText, right - 20, y + 4, Palette.CREAM)
+    }
+
+    private fun drawTowel(raster: Raster, x: Int, y: Int) {
+        raster.fillRect(x, y, 16, 2, Palette.LAMP)
+        raster.fillRect(x + 2, y + 2, 12, 13, Palette.BLUSH)
+        raster.fillRect(x + 2, y + 11, 12, 1, Palette.ROSE)
+        raster.fillRect(x + 2, y + 13, 12, 1, Palette.ROSE)
+    }
+
+    private companion object {
+        const val COLUMNS = 7
+        const val DISPLAY = 40
+        const val DRAWER = 178
+
+        /** Longest expression, and longest number in a field of a law. */
+        const val MAX_LENGTH = 40
+        const val FIELD_LENGTH = 9
+
+        val ROWS = listOf(
+            listOf("7", "8", "9", "÷", "(", ")", "←"),
+            listOf("4", "5", "6", "×", "^", "√", "LAST"),
+            listOf("1", "2", "3", "−", "log", "10^x", "π"),
+            listOf("0", ".", "=", "+", "ln", "e^x", "x²"),
+        )
+    }
+}
+
+/** Up to six significant digits, without useless zeros. */
+fun Texts.precise(value: Double): String {
+    if (value == 0.0) return "0"
+    val rounded = BigDecimal(value).round(MathContext(6)).stripTrailingZeros()
+    val decimals = rounded.scale().coerceIn(0, 8)
+    return number(rounded.toDouble(), decimals)
+}

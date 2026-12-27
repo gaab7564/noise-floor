@@ -1,0 +1,118 @@
+package io.github.gaab7564.noisefloor.ui
+
+import io.github.gaab7564.noisefloor.ui.gfx.Font
+import io.github.gaab7564.noisefloor.ui.gfx.Icon
+import io.github.gaab7564.noisefloor.ui.gfx.Palette
+import io.github.gaab7564.noisefloor.ui.gfx.Raster
+
+/** Smallest side of anything that can be touched: 48 dp on every screen the game is made for. */
+const val TOUCH = 34
+
+/** Colours of a group of controls. */
+class Skin(val back: Int, val edge: Int, val text: Int, val active: Int, val activeText: Int, val off: Int)
+
+object Skins {
+    /** Planning tools: a phosphor screen. */
+    val LAB = Skin(Palette.INK, Palette.MOSS, Palette.GLOW, Palette.AURORA, Palette.INK, Palette.MOSS)
+
+    /** Story and execution: the menu of a tape recorder. */
+    val TAPE = Skin(Palette.INK, Palette.DUSK, Palette.CREAM, Palette.CREAM, Palette.INK, Palette.DUSK)
+
+    /** The one button that matters on a screen. */
+    val MAIN = Skin(Palette.INK, Palette.SODIUM, Palette.LAMP, Palette.SODIUM, Palette.INK, Palette.DUSK)
+}
+
+/**
+ * A rectangle that can be pressed.
+ *
+ * @property holdSeconds if greater than zero, how long it must be held before [action] is called
+ */
+class Button(
+    val x: Int,
+    val y: Int,
+    val w: Int,
+    val h: Int,
+    var label: String,
+    val icon: Icon? = null,
+    val skin: Skin = Skins.LAB,
+    val font: Font = Font.SMALL,
+    val holdSeconds: Float = 0f,
+    val isEnabled: () -> Boolean = { true },
+    val isSelected: () -> Boolean = { false },
+    val action: () -> Unit,
+) {
+    fun contains(px: Int, py: Int): Boolean = px in x until x + w && py in y until y + h
+
+    fun draw(raster: Raster, pressed: Boolean, held: Float) {
+        val enabled = isEnabled()
+        val lit = enabled && (isSelected() || pressed && holdSeconds == 0f)
+        raster.fillRect(x + 1, y + 1, w - 2, h - 2, if (lit) skin.active else skin.back)
+        raster.frame(x + 1, y + 1, w - 2, h - 2, if (enabled) skin.edge else Palette.INDIGO)
+        if (pressed && holdSeconds > 0f) {
+            raster.fillRect(x + 2, y + 2, ((w - 4) * held).toInt(), h - 4, Palette.EMBER)
+        }
+        val color = if (!enabled) skin.off else if (lit) skin.activeText else skin.text
+        drawContent(raster, color)
+    }
+
+    private fun drawContent(raster: Raster, color: Int) {
+        if (icon == null) {
+            font.drawCentered(raster, label, x, y + (h - font.height) / 2 + 1, w, color)
+        } else if (label.isEmpty()) {
+            icon.draw(raster, x + (w - icon.width) / 2, y + (h - icon.height) / 2, color)
+        } else {
+            val total = icon.height + 4 + Font.TINY.height
+            val top = y + (h - total) / 2 + 1
+            icon.draw(raster, x + (w - icon.width) / 2, top, color)
+            Font.TINY.drawCentered(raster, label, x, top + icon.height + 3, w, color)
+        }
+    }
+}
+
+/** Text broken into lines that fit a given width. Built once, drawn many times. */
+class Paragraph(val text: String, val font: Font, val width: Int, private val leading: Int = 0) {
+    private val starts: IntArray
+    private val ends: IntArray
+
+    init {
+        val limit = (width / font.advance).coerceAtLeast(1)
+        val from = ArrayList<Int>()
+        val to = ArrayList<Int>()
+        var start = 0
+        while (start <= text.length) {
+            val hardEnd = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+            var end = hardEnd
+            if (end - start > limit) {
+                val space = text.lastIndexOf(' ', start + limit)
+                end = if (space > start) space else start + limit
+            }
+            from += start
+            to += end
+            start = if (end < text.length && (text[end] == ' ' || text[end] == '\n')) end + 1 else end
+            if (end == text.length) break
+        }
+        starts = from.toIntArray()
+        ends = to.toIntArray()
+    }
+
+    val lines: Int get() = starts.size
+
+    val lineHeight: Int get() = font.height + leading
+
+    val height: Int get() = lines * lineHeight
+
+    /** Draws the first [characters] characters. */
+    fun draw(raster: Raster, x: Int, y: Int, color: Int, characters: Int = text.length) {
+        for (line in starts.indices) {
+            if (starts[line] >= characters) return
+            font.draw(raster, text, x, y + line * lineHeight, color, starts[line], minOf(ends[line], characters))
+        }
+    }
+
+    fun drawCentered(raster: Raster, x: Int, y: Int, color: Int) {
+        for (line in starts.indices) {
+            val shift = (width - (ends[line] - starts[line]) * font.advance) / 2
+            font.draw(raster, text, x + shift, y + line * lineHeight, color, starts[line], ends[line])
+        }
+    }
+}
