@@ -68,8 +68,6 @@ class Raster(val width: Int, val height: Int) {
         return if (px in 0 until width && py in 0 until height) pixels[py * width + px] else Palette.INK
     }
 
-    fun blend(x: Int, y: Int, color: Int, weight: Int) = set(x, y, Palette.mix(get(x, y), color, weight))
-
     fun fill(color: Int) = fillRect(clipLeft - originX, clipTop - originY, clipRight - clipLeft, clipBottom - clipTop, color)
 
     fun fillRect(x: Int, y: Int, w: Int, h: Int, color: Int) {
