@@ -1,5 +1,7 @@
 package io.github.gaab7564.noisefloor.tools
 
+import io.github.gaab7564.noisefloor.core.story.Scene
+import io.github.gaab7564.noisefloor.core.story.Script
 import io.github.gaab7564.noisefloor.core.text.Language
 import io.github.gaab7564.noisefloor.core.text.Texts
 import io.github.gaab7564.noisefloor.ui.App
@@ -13,9 +15,9 @@ import kotlin.test.assertEquals
 
 /** Visits every screen in every language and size, the smallest picture included, and looks for bad layout. */
 class ScreensTest {
-    /** Phones and a tablet; the first has a camera hole on the left. */
+    /** Phones and a tablet; the first two have a camera hole, on the left and on the right. */
     private val viewports = listOf(
-        Viewport.of(3040, 1440, cutoutLeft = 120), Viewport.of(1280, 720), Viewport.of(2340, 1080), Viewport.of(2560, 1600),
+        Viewport.of(3040, 1440, cutoutLeft = 150), Viewport.of(2280, 1080, cutoutRight = 120), Viewport.of(1280, 720), Viewport.of(2560, 1600),
     )
 
     private val problems = LinkedHashSet<String>()
@@ -24,6 +26,25 @@ class ScreensTest {
     fun `everything fits in every language and size`() {
         for (language in Language.entries) for (viewport in viewports) {
             Tour(FakePlatform(), language, viewport) { name, app -> inspect("${language.code} ${viewport.width}x${viewport.height} $name", app) }.run()
+        }
+        assertEquals("", problems.joinToString("\n"))
+    }
+
+    @Test
+    fun `every spoken line stays in its box`() {
+        for (language in Language.entries) for (viewport in viewports) for (scene in Script.stages.filterIsInstance<Scene>()) {
+            val app = App(FakePlatform())
+            app.resize(viewport)
+            app.changeLanguage(language)
+            app.profile.callsign = "W".repeat(10)
+            app.profile.stage = scene.name
+            app.enterStage()
+            val screen = app.top
+            while (app.top === screen) {
+                inspect("${language.code} ${viewport.width}x${viewport.height} ${scene.name} ${app.profile.line}", app)
+                // The first touch completes the text, the second one turns the page.
+                app.top.controls.first { it.label == app.texts["common.next"] }.action()
+            }
         }
         assertEquals("", problems.joinToString("\n"))
     }
@@ -45,7 +66,7 @@ class ScreensTest {
         raster.onText = { text, x, y, w, h, isCut -> if (w > 0) boxes += Box(text.toString(), x, y, w, h, isCut) }
         app.top.draw(raster)
         for (box in boxes) {
-            if (box.isCut) problems += "$place: text cut at the side: ${box.text.take(24)}"
+            if (box.isCut) problems += "$place: text cut: ${box.text.take(24)}"
             if (box.x < app.view.safeLeft) problems += "$place: text under the camera: ${box.text.take(24)}"
         }
     }

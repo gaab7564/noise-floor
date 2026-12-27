@@ -101,6 +101,9 @@ class Paragraph(val text: String, val font: Font, val width: Int, private val le
 
     val height: Int get() = lines * lineHeight
 
+    /** Position in [text] of the end of a line. */
+    fun endOf(line: Int): Int = ends[line]
+
     /** Draws the first [characters] characters. */
     fun draw(raster: Raster, x: Int, y: Int, color: Int, characters: Int = text.length) {
         for (line in starts.indices) {
@@ -116,3 +119,21 @@ class Paragraph(val text: String, val font: Font, val width: Int, private val le
         }
     }
 }
+
+/** Divides a long [text] into paragraphs of at most [lines] lines, at the end of a sentence if there is one. */
+fun paragraphs(text: String, font: Font, width: Int, lines: Int): List<Paragraph> = buildList {
+    var rest = text
+    while (true) {
+        val whole = Paragraph(rest, font, width)
+        if (whole.lines <= lines) {
+            add(whole)
+            return@buildList
+        }
+        val room = whole.endOf(lines - 1)
+        val sentence = SENTENCE_END.findAll(rest).map { it.range.first + 1 }.lastOrNull { it <= room }
+        add(Paragraph(rest.substring(0, sentence ?: room), font, width))
+        rest = rest.substring(sentence ?: room).trimStart()
+    }
+}
+
+private val SENTENCE_END = Regex("[.?!:](?= )")

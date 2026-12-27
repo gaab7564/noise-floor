@@ -41,7 +41,11 @@ class Raster(val width: Int, val height: Int) {
 
     internal fun announce(text: CharSequence, x: Int, y: Int, w: Int, h: Int) {
         val listener = onText ?: return
-        listener(text, x + originX, y + originY, w, h, x + originX < clipLeft || x + originX + w > clipRight)
+        val left = x + originX
+        val top = y + originY
+        // Text that scrolls may be cut by its window, but never by the edge of the picture.
+        val isOutside = top < 0 && clipTop == 0 || top + h > height && clipBottom == height
+        listener(text, left, top, w, h, left < clipLeft || left + w > clipRight || isOutside)
     }
 
     fun fullWindow() = window(0, 0, width, height)

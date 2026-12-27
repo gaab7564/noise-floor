@@ -15,6 +15,7 @@ import io.github.gaab7564.noisefloor.ui.audio.Track
 import io.github.gaab7564.noisefloor.ui.gfx.Font
 import io.github.gaab7564.noisefloor.ui.gfx.Palette
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
+import io.github.gaab7564.noisefloor.ui.paragraphs
 import io.github.gaab7564.noisefloor.ui.scene.ShotPainter
 import io.github.gaab7564.noisefloor.ui.scene.Tape
 
@@ -26,12 +27,16 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     private var lastClick = 0
 
     private lateinit var painter: ShotPainter
-    private lateinit var words: Paragraph
+
+    /** The current line, in pieces short enough for the box; most lines need only one. */
+    private lateinit var pieces: List<Paragraph>
+    private var piece = 0
     private lateinit var place: Paragraph
     private var speakerName = ""
 
     private val line: Line get() = scene.lines[index]
     private val tapeWidth get() = view.tapeWidth
+    private val words get() = pieces[piece]
     private val isComplete get() = shown >= words.text.length
 
     override fun layout() {
@@ -50,7 +55,8 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     }
 
     private fun prepare() {
-        words = Paragraph(spoken(app, line), Font.STORY, tapeWidth - 2 * MARGIN - view.safeLeft)
+        pieces = paragraphs(spoken(app, line), Font.STORY, tapeWidth - 2 * MARGIN - view.safeLeft, LINES)
+        piece = piece.coerceAtMost(pieces.size - 1)
         place = Paragraph(text(line.shot.place), Font.SMALL, view.width - view.safeRight - tapeWidth - 12)
         speakerName = text(line.speaker.key)
     }
@@ -74,6 +80,11 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
             shown = words.text.length.toFloat()
             return
         }
+        if (piece < pieces.size - 1) {
+            piece++
+            startTyping()
+            return
+        }
         if (line.key == scene.callsignAfter && app.profile.callsign.isEmpty()) askCallsign { advance() } else advance()
     }
 
@@ -83,11 +94,16 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
             return
         }
         index++
-        shown = 0f
-        lastClick = 0
+        piece = 0
+        startTyping()
         app.profile.line = index
         app.save()
         prepare()
+    }
+
+    private fun startTyping() {
+        shown = 0f
+        lastClick = 0
     }
 
     private fun skip() {
@@ -119,7 +135,7 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     }
 
     private fun subtitle(raster: Raster) {
-        val height = 3 * words.lineHeight + 24
+        val height = LINES * words.lineHeight + 24
         val top = view.height - height - 6
         val left = view.safeLeft + 6
         raster.shadeRect(left, top, tapeWidth - left - 6, height, Palette.INK, 214)
@@ -147,6 +163,7 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
 
     companion object {
         private const val MARGIN = 18
+        private const val LINES = 3
 
         fun spoken(app: App, line: Line): String =
             app.texts.format(line.key, app.profile.callsign.ifEmpty { app.texts["story.callsign.default"] })
