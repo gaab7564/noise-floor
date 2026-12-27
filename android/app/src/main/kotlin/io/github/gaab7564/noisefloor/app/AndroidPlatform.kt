@@ -61,4 +61,7 @@ class SaveFile(folder: File) : Storage {
     fun flush() {
         writer.submit {}.get()
     }
+
+    /** Ends the thread that writes. Nothing can be saved afterwards. */
+    fun close() = writer.shutdown()
 }

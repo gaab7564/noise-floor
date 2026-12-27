@@ -52,6 +52,11 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    override fun onDestroy() {
+        saves.close()
+        super.onDestroy()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideBars()
@@ -71,7 +76,9 @@ class MainActivity : Activity() {
 
     private fun hideBars() {
         if (Build.VERSION.SDK_INT >= 30) {
-            window.setDecorFitsSystemWindows(false)
+            // From Android 15 on this is the only behaviour there is.
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT < 35) window.setDecorFitsSystemWindows(false)
             window.insetsController?.apply {
                 hide(WindowInsets.Type.systemBars())
                 systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
