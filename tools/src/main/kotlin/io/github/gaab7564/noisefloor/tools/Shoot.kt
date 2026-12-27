@@ -1,0 +1,42 @@
+package io.github.gaab7564.noisefloor.tools
+
+import io.github.gaab7564.noisefloor.core.save.Storage
+import io.github.gaab7564.noisefloor.ui.App
+import io.github.gaab7564.noisefloor.ui.Platform
+import io.github.gaab7564.noisefloor.ui.Pulse
+import io.github.gaab7564.noisefloor.ui.gfx.Raster
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+
+/** A machine without screen, loudspeaker or disk. */
+class FakePlatform(var saved: String? = null) : Platform {
+    override val storage = object : Storage {
+        override fun read(): String? = saved
+
+        override fun write(text: String) {
+            saved = text
+        }
+    }
+
+    override fun vibrate(pulse: Pulse) = Unit
+
+    override fun leave() = Unit
+}
+
+/** Writes a picture enlarged by a whole factor, as the phone would show it. */
+fun Raster.writePng(file: File, factor: Int = 2) {
+    val image = BufferedImage(width * factor, height * factor, BufferedImage.TYPE_INT_RGB)
+    for (y in 0 until image.height) for (x in 0 until image.width) {
+        image.setRGB(x, y, pixels[y / factor * width + x / factor])
+    }
+    file.parentFile?.mkdirs()
+    ImageIO.write(image, "png", file)
+}
+
+/** Lets some time pass at 30 frames a second. */
+fun App.play(seconds: Float): Raster {
+    var last = frame(1f / 30f)
+    repeat((seconds * 30).toInt()) { last = frame(1f / 30f) }
+    return last
+}
