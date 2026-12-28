@@ -118,6 +118,25 @@ class ConsistencyTest {
     }
 
     @Test
+    fun `a mission played again is judged again`() {
+        val profile = Profile().apply { restart() }
+        profile.startMission(8)
+        fun commit(vararg form: String): Boolean {
+            form.forEachIndexed { field, value -> profile.form[field] = value }
+            Folder.onCommit(profile)
+            return profile.hadGuessed
+        }
+        assertFalse(commit("", "", ""))
+        profile.burnPlan(Missions.VARIANTS)
+        assertTrue(commit("600", "12", "0"))
+        // Within the same attempt it is enough to have been right once.
+        profile.burnPlan(Missions.VARIANTS)
+        assertTrue(commit("1", "2", "3"))
+        profile.startMission(8)
+        assertFalse(commit("1", "2", "3"))
+    }
+
+    @Test
     fun `the last morning agrees with the almanac`() {
         assertEquals(255.0, Daylight.sunrise, 2.0)
         assertEquals(57.0, Daylight.height(231.0), 2.0)

@@ -27,7 +27,7 @@ class TopicPanel(app: App, private val chosen: IssueTopic?, private val onChoice
         topics.forEachIndexed { index, topic ->
             val x = left + 4 + index % COLUMNS * column
             val y = top + TITLE + index / COLUMNS * TOUCH
-            val label = app.texts.format("issue.topic.${topic.name}", topic.mission)
+            val label = if (topic.mission > 0) app.texts.format("common.mission", topic.mission) else text("issue.topic.${topic.name}")
             val isChosen = topic.title == chosen?.title
             buttons += Button(x, y, column, TOUCH, label, skin = Skins.TAPE, isSelected = { isChosen }) {
                 app.close()

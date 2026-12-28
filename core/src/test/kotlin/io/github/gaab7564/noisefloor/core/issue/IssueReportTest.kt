@@ -59,7 +59,7 @@ class IssueReportTest {
     fun `the title says what the report is about`() {
         val profile = Profile().also {
             it.started = true
-            it.startMission(3)
+            it.stage = "job-3"
         }
         val topics = IssueTopic.all(profile)
         assertEquals(listOf("Mission 1", "Mission 2", "Mission 3"), topics.filter { it.mission > 0 }.map { it.title })
@@ -67,7 +67,7 @@ class IssueReportTest {
         for (kind in IssueKind.entries) for (topic in topics) {
             assertEquals("[${kind.tag}] ${topic.title}", fields(report("x", kind, topic))["title"])
         }
-        profile.startMission(Missions.count)
+        profile.stage = "finale"
         assertEquals(Missions.count, IssueTopic.all(profile).count { it.mission > 0 })
     }
 

@@ -31,6 +31,7 @@ common.close = CHIUDI
 common.done = FATTO
 common.ok = OK
 common.next = AVANTI
+common.mission = MISSIONE {0}
 
 settings.title = IMPOSTAZIONI
 settings.language = Lingua
@@ -42,6 +43,14 @@ settings.on = SÌ
 settings.off = NO
 
 # The page that prepares a report for the developers
+progress.title = PROGRESSI STORIA
+progress.choose = Scegli da dove ripartire.
+progress.ask = Vuoi ripartire dalla missione {0}? Il piano su cui stai lavorando andrà perso. Le missioni di questo elenco restano aperte.
+progress.story = CON LA STORIA CHE LA PRECEDE
+progress.mission = SOLO LA MISSIONE
+progress.delete = CANCELLA TUTTO
+progress.delete.ask = Vuoi cancellare tutta la storia? Missioni, piani, note e risposte andranno persi per sempre. Le impostazioni restano.
+progress.delete.yes = CANCELLA
 issue.title = SEGNALA
 issue.bug = ERRORE
 issue.improvement = MIGLIORAMENTO
@@ -56,7 +65,6 @@ issue.topic.sound = SUONO
 issue.topic.settings = IMPOSTAZIONI
 issue.topic.language = LINGUA
 issue.topic.reports = SEGNALAZIONI
-issue.topic.mission = MISSIONE {0}
 issue.write = SCRIVI
 issue.copy = COPIA TESTO
 issue.restore = RIPRENDI

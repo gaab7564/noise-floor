@@ -33,6 +33,7 @@ common.close = CLOSE
 common.done = DONE
 common.ok = OK
 common.next = NEXT
+common.mission = MISSION {0}
 
 settings.title = SETTINGS
 settings.language = Language
@@ -44,6 +45,14 @@ settings.on = ON
 settings.off = OFF
 
 # The page that prepares a report for the developers
+progress.title = STORY PROGRESS
+progress.choose = Choose where to start again.
+progress.ask = Start mission {0} again? The plan you are working on will be lost. The missions of this list stay open.
+progress.story = WITH THE STORY BEFORE IT
+progress.mission = ONLY THE MISSION
+progress.delete = DELETE EVERYTHING
+progress.delete.ask = Delete the whole story? Missions, plans, notes and answers will be lost for good. The settings stay.
+progress.delete.yes = DELETE
 issue.title = REPORT
 issue.bug = BUG
 issue.improvement = IMPROVEMENT
@@ -58,7 +67,6 @@ issue.topic.sound = SOUND
 issue.topic.settings = SETTINGS
 issue.topic.language = LANGUAGE
 issue.topic.reports = REPORTS
-issue.topic.mission = MISSION {0}
 issue.write = WRITE
 issue.copy = COPY TEXT
 issue.restore = RESTORE

@@ -45,7 +45,8 @@ object Folder {
 
     /** Remembers what the end of the story needs from the plan that starts now. */
     fun onCommit(profile: Profile) {
-        if (profile.mission == EIGHTH && isRight(profile.form)) profile.hadGuessed = true
+        // The first plan of a mission played again counts from the start.
+        if (profile.mission == EIGHTH) profile.hadGuessed = isRight(profile.form) || profile.hadGuessed && profile.failures > 0
         if (profile.mission == LAST) {
             profile.launchMinute = profile.draft.steps.filterIsInstance<Step.Use>().maxOf { it.setting }
         }

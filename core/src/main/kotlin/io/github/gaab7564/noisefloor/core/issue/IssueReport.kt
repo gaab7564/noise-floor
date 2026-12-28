@@ -2,6 +2,7 @@ package io.github.gaab7564.noisefloor.core.issue
 
 import io.github.gaab7564.noisefloor.core.missions.Missions
 import io.github.gaab7564.noisefloor.core.save.Profile
+import io.github.gaab7564.noisefloor.core.story.Script
 import java.net.URLEncoder
 
 /** Each kind has its own form in .github/ISSUE_TEMPLATE, which adds the label. */
@@ -13,7 +14,7 @@ enum class IssueKind(val tag: String, val template: String) {
 /**
  * What a report is about: the end of its title.
  *
- * @property name the end of the key of its label
+ * @property name the end of the key of its label; those of the missions are all the same
  * @property mission zero if it is not about a mission
  */
 class IssueTopic private constructor(val name: String, val title: String, val mission: Int = 0) {
@@ -34,7 +35,7 @@ class IssueTopic private constructor(val name: String, val title: String, val mi
 
         /** Missions are named by number only, and never those that are still to come, so nothing is given away. */
         fun all(profile: Profile): List<IssueTopic> =
-            GENERAL + (1..(if (profile.started) profile.mission else 0)).map { IssueTopic("mission", "Mission $it", it) }
+            GENERAL + (1..Script.missionsReached(profile)).map { IssueTopic("mission", "Mission $it", it) }
     }
 }
 

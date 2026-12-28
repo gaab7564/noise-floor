@@ -73,6 +73,12 @@ class Profile {
     var stage = ""
     var line = 0
 
+    /** The last stage ever reached. It stays when the player goes back to an earlier mission. */
+    var furthest = ""
+
+    /** What the current stage asks once more although it already has an answer: a question or the [CALLSIGN]. */
+    var again = ""
+
     var mission = 1
     var variant = 0
 
@@ -107,7 +113,23 @@ class Profile {
 
     val wasTold: Boolean get() = hadGuessed || answers["tell"] == 0
 
-    fun hasAnswered(question: Question): Boolean = answers[question.id].let { it != null && (!question.isNumber || it == 0) }
+    /** False until there is something to continue, to play again or to delete. */
+    val hasProgress: Boolean get() = started || stage.isNotEmpty()
+
+    fun hasAnswered(question: Question): Boolean =
+        again != question.id && answers[question.id].let { it != null && (!question.isNumber || it == 0) }
+
+    fun answer(question: Question, value: Int) {
+        answers[question.id] = value
+        again = ""
+    }
+
+    val needsCallsign: Boolean get() = callsign.isEmpty() || again == CALLSIGN
+
+    fun sign(name: String) {
+        callsign = name
+        again = ""
+    }
 
     /** Forgets the game but not the settings. */
     fun restart() {
@@ -115,12 +137,22 @@ class Profile {
         callsign = ""
         stage = ""
         line = 0
+        furthest = ""
+        again = ""
         pagesRead.clear()
         answers.clear()
         form.fill("")
         hadGuessed = false
         launchMinute = 0
         startMission(1)
+    }
+
+    /** Forgets everything but the settings, as if the game had never been opened. */
+    fun erase() {
+        restart()
+        started = false
+        memory = Memory.NONE
+        finishedAt = 0L
     }
 
     /** After the last page there is nothing to continue. */
@@ -162,6 +194,8 @@ class Profile {
         put("callsign", escape(callsign))
         put("stage", stage)
         put("line", line)
+        put("furthest", furthest)
+        put("again", again)
         put("mission", mission)
         put("variant", variant)
         put("failures", failures)
@@ -191,6 +225,8 @@ class Profile {
             "callsign" -> callsign = unescape(value)
             "stage" -> stage = value
             "line" -> line = value.toInt()
+            "furthest" -> furthest = value
+            "again" -> again = value
             "mission" -> mission = value.toInt()
             "variant" -> variant = value.toInt()
             "failures" -> failures = value.toInt()
@@ -216,6 +252,9 @@ class Profile {
 
     companion object {
         private const val VERSION = 1
+
+        /** Stands for the callsign among the names of the questions. */
+        const val CALLSIGN = "callsign"
 
         /** Reads a saved game. A damaged file gives a new profile instead of a game that cannot start. */
         fun decode(text: String?): Profile {

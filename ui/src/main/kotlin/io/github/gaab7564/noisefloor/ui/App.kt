@@ -147,9 +147,26 @@ class App(val platform: Platform) {
 
     fun newGame() {
         profile.restart()
-        profile.stage = Script.stages.first().name
+        begin(0)
+    }
+
+    private fun begin(stage: Int) {
+        Script.begin(profile, stage)
         save()
         enterStage()
+    }
+
+    /** Goes back to a mission, or forward to one that was already reached. */
+    fun replay(mission: Int, withStory: Boolean) {
+        profile.started = true
+        profile.startMission(mission)
+        begin(Script.startOf(mission, withStory))
+    }
+
+    fun eraseProgress() {
+        profile.erase()
+        save()
+        title()
     }
 
     /** Opens the stage where the saved game is. */
@@ -196,13 +213,7 @@ class App(val platform: Platform) {
         startPlanning()
     }
 
-    fun nextStage() {
-        val next = (Script.indexOf(profile.stage) + 1).coerceAtMost(Script.stages.size - 1)
-        profile.stage = Script.stages[next].name
-        profile.line = 0
-        save()
-        enterStage()
-    }
+    fun nextStage() = begin((Script.indexOf(profile.stage) + 1).coerceAtMost(Script.stages.size - 1))
 
     /** The end of the story: only the title screen remembers it. */
     fun finish() {

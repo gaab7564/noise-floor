@@ -20,6 +20,7 @@ class IssueScreenTest {
         it.resize(Screens.HOLE_LEFT)
         it.profile.restart()
         it.profile.startMission(4)
+        it.profile.stage = "job-4"
         it.title()
     }
     private val robot = Robot(app)
@@ -112,6 +113,7 @@ class IssueScreenTest {
             if (isPlaying) {
                 app.profile.restart()
                 app.profile.startMission(10)
+                app.profile.stage = "job-10"
             }
             app.title()
             val robot = Robot(app)

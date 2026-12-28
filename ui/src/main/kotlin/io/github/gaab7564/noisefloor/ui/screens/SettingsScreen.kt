@@ -48,7 +48,11 @@ class SettingsScreen(app: App) : Screen(app) {
                 app.save()
             }
         }
-        buttons += Button(right(rowY(5) + 2) - 100, rowY(5) + 2, 100, TOUCH, text("common.back"), skin = Skins.MAIN) { app.close() }
+        val last = rowY(5) + 2
+        buttons += Button(left(last), last, 160, TOUCH, text("progress.title"), skin = Skins.TAPE, isEnabled = { app.profile.hasProgress }) {
+            app.open(ProgressScreen(app))
+        }
+        buttons += Button(right(last) - 100, last, 100, TOUCH, text("common.back"), skin = Skins.MAIN) { app.close() }
     }
 
     /** Margins of the row that starts at [y]. */

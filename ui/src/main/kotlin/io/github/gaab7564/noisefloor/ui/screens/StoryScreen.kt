@@ -100,7 +100,7 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
         }
         val question = scene.pendingQuestion(app.profile)
         when {
-            line.key == scene.callsignAfter && app.profile.callsign.isEmpty() -> askCallsign { advance() }
+            line.key == scene.callsignAfter && app.profile.needsCallsign -> askCallsign { advance() }
             question != null && isAsking(question) -> ask(question)
             else -> advance()
         }
@@ -134,7 +134,7 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
 
     /** What is said next depends on the answer. */
     private fun answer(question: Question, value: Int) {
-        app.profile.answers[question.id] = value
+        app.profile.answer(question, value)
         lines = scene.lines(app.profile)
         index = indexOf(question.after)
         advance()
@@ -166,7 +166,7 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     private fun skip() {
         val question = scene.pendingQuestion(app.profile)
         when {
-            scene.callsignAfter != null && app.profile.callsign.isEmpty() -> askCallsign { app.nextStage() }
+            scene.callsignAfter != null && app.profile.needsCallsign -> askCallsign { app.nextStage() }
             question != null -> {
                 index = maxOf(index, indexOf(question.after))
                 show()
@@ -178,8 +178,9 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     }
 
     private fun askCallsign(then: () -> Unit) {
-        app.open(KeyboardPanel(app, text("story.callsign"), "", maxLength = 10, fallback = text("story.callsign.default")) { name ->
-            app.profile.callsign = name
+        val fallback = app.profile.callsign.ifEmpty { text("story.callsign.default") }
+        app.open(KeyboardPanel(app, text("story.callsign"), "", maxLength = 10, fallback = fallback) { name ->
+            app.profile.sign(name)
             app.save()
             then()
         })

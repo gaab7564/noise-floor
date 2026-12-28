@@ -351,4 +351,28 @@ object Script {
     /** Where a saved game continues. Version 0.1.0 ended with a stage that no longer exists. */
     fun indexOf(name: String): Int =
         stages.indexOfFirst { it.name == if (name == "preview") "before-2" else name }.coerceAtLeast(0)
+
+    /** Goes to the beginning of a stage. What it asks is asked again even if there is an answer from an earlier time. */
+    fun begin(profile: Profile, index: Int) {
+        val stage = stages[index]
+        profile.furthest = stages[maxOf(furthest(profile), index)].name
+        profile.stage = stage.name
+        profile.line = 0
+        profile.again = if (stage !is Scene) "" else if (stage.callsignAfter != null) Profile.CALLSIGN else stage.question?.id.orEmpty()
+    }
+
+    /** Games saved before version 1.1.0 only have the current stage. */
+    private fun furthest(profile: Profile): Int = maxOf(indexOf(profile.furthest), indexOf(profile.stage))
+
+    private fun indexOf(mission: Int): Int = stages.indexOfFirst { it is Job && it.mission == mission }
+
+    /** The conversation before a mission is part of it. */
+    fun startOf(mission: Int, withStory: Boolean): Int = indexOf(mission) - if (withStory) 1 else 0
+
+    /** How many missions the player has reached, or at least the conversation before them. */
+    fun missionsReached(profile: Profile): Int =
+        if (!profile.hasProgress) 0 else stages.count { it is Job && startOf(it.mission, withStory = true) <= furthest(profile) }
+
+    /** False if only the conversation before the mission has been reached. */
+    fun hasSeen(profile: Profile, mission: Int): Boolean = profile.hasProgress && indexOf(mission) <= furthest(profile)
 }

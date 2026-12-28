@@ -16,6 +16,8 @@ class ProfileTest {
         callsign = "A=B %0A"
         stage = "somewhere"
         line = 4
+        furthest = "elsewhere"
+        again = "second"
         variant = 2
         failures = 5
         pagesRead += listOf("plan", "sound")
@@ -45,6 +47,7 @@ class ProfileTest {
         assertEquals(mapOf("first" to 1, "second" to 0), back.answers.toMap())
         assertEquals(listOf("", "11,5", ""), back.form.toList())
         assertEquals(1_800_000_000_000L, back.finishedAt)
+        assertEquals("elsewhere second", "${back.furthest} ${back.again}")
     }
 
     @Test
@@ -73,6 +76,17 @@ class ProfileTest {
         assertEquals(0, profile.answers.size + profile.form.count { it.isNotEmpty() } + profile.launchMinute)
         assertFalse(profile.hadGuessed)
         assertEquals(Memory.DISTANCE, profile.memory)
+    }
+
+    @Test
+    fun `deleting everything leaves only the settings`() {
+        val profile = sample().apply { erase() }
+        val fresh = Profile().apply {
+            settings.language = Language.ITALIAN
+            settings.music = 3
+        }
+        assertEquals(fresh.encode(), profile.encode())
+        assertFalse(profile.hasProgress)
     }
 
     @Test
