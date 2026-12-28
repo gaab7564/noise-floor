@@ -4,6 +4,8 @@ import io.github.gaab7564.noisefloor.core.calc.Formulas
 import io.github.gaab7564.noisefloor.core.text.Language
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Viewport
+import io.github.gaab7564.noisefloor.ui.gfx.Icon
+import io.github.gaab7564.noisefloor.ui.gfx.Icons
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import io.github.gaab7564.noisefloor.ui.screens.Manual
 import kotlin.math.abs
@@ -64,6 +66,44 @@ class CalculatorScreenTest {
         assertTrue("3×10^20" in shown())
     }
 
+    private fun arrow(icon: Icon) = robot.press(app.top.controls.first { it.icon == icon })
+
+    @Test
+    fun `a sum can be corrected in the middle`() {
+        open()
+        type("1", "2", "+", "5", "0")
+        repeat(3) { arrow(Icons.LEFT) }
+        type("9")
+        assertTrue("129+50" in shown() && "179" in shown())
+        type("←", "←")
+        assertTrue("1+50" in shown())
+        // A tap on the display, on the last digit but one.
+        val display = app.top.controls.first { it.label == "×" && it.h == 40 }
+        val left = app.top.controls.minOf { it.x } + if (robot.has("calc.formulas")) app.top.controls.first { it.label == app.texts["calc.formulas"] }.w + 2 else 0
+        robot.tap(left + 6 + 3 * 6, display.y + 8)
+        type("7")
+        assertTrue("1+570" in shown(), shown().toString())
+        arrow(Icons.RIGHT)
+        type("=")
+        assertTrue("571" in shown())
+    }
+
+    @Test
+    fun `a long sum can be corrected at both ends`() {
+        val inspector = Inspector()
+        open(Screens.SMALLEST)
+        type(*"1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1".map { it.toString() }.toTypedArray())
+        inspector.inspect("end", app)
+        repeat(39) { arrow(Icons.LEFT) }
+        inspector.inspect("start", app)
+        type("5")
+        assertTrue("70" in shown())
+        repeat(39) { arrow(Icons.RIGHT) }
+        type("←", "←")
+        assertTrue("69" in shown())
+        inspector.assertNoProblems()
+    }
+
     /** The longest symbols, units and numbers of all the laws. */
     @Test
     fun `long numbers fit in the fields of every law`() {
@@ -86,6 +126,20 @@ class CalculatorScreenTest {
                 robot.press("calc.keys")
             }
         }
+    }
+
+    @Test
+    fun `the first key replaces what is in a field and an arrow keeps it`() {
+        open()
+        type("8")
+        robot.press("calc.formulas")
+        robot.press("formula.parallel")
+        type("9")
+        assertTrue("9" in rows()[1].map { it.text }, "first field")
+        type("=")
+        arrow(Icons.LEFT)
+        type("5")
+        assertTrue("650" in rows()[2].map { it.text }, "second field")
     }
 
     private class Word(val text: String, val left: Int, val right: Int, val top: Int)

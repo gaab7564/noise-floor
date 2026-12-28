@@ -2,25 +2,30 @@ package io.github.gaab7564.noisefloor.ui.screens
 
 import io.github.gaab7564.noisefloor.core.calc.Expression
 import io.github.gaab7564.noisefloor.core.calc.Formula
+import io.github.gaab7564.noisefloor.core.calc.InputLine
 import io.github.gaab7564.noisefloor.core.calc.Term
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Button
 import io.github.gaab7564.noisefloor.ui.Screen
 import io.github.gaab7564.noisefloor.ui.Skins
 import io.github.gaab7564.noisefloor.ui.TOUCH
+import io.github.gaab7564.noisefloor.ui.Touch
 import io.github.gaab7564.noisefloor.ui.gfx.Font
+import io.github.gaab7564.noisefloor.ui.gfx.Icon
+import io.github.gaab7564.noisefloor.ui.gfx.Icons
 import io.github.gaab7564.noisefloor.ui.gfx.Palette
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** What is written on the calculator. It is kept while the game is open, so closing the panel loses nothing. */
 class CalculatorMemory {
-    var expression = ""
+    val expression = InputLine()
     var last = 0.0
     var formula: Formula? = null
 
     /** Text of each field of the open formula. */
-    val fields = ArrayList<String>()
+    val fields = ArrayList<InputLine>()
     var field = 0
     var browsing = false
 
@@ -46,20 +51,41 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
     private val drawerWidth get() = minOf(DRAWER, view.safeWidth - columnWidth * COLUMNS)
 
     override fun layout() {
-        val rowHeight = ((view.height - DISPLAY - 14) / ROWS.size).coerceIn(TOUCH, 42)
+        val rowHeight = ((view.height - DISPLAY - 14) / (ROWS.size + 1)).coerceIn(TOUCH, 38)
         left = view.width - view.safeRight - columnWidth * COLUMNS - 3
-        val top = view.height - rowHeight * ROWS.size - 3
+        val top = view.height - rowHeight * (ROWS.size + 1) - 3
         displayTop = top - DISPLAY - 3
-        if (!memory.browsing) ROWS.forEachIndexed { row, keys ->
-            keys.forEachIndexed { column, key ->
-                val font = if (key.length > 2) Font.SMALL else Font.STORY
-                buttons += Button(left + column * columnWidth, top + row * rowHeight, columnWidth, rowHeight, label(key), font = font) { press(key) }
+        if (!memory.browsing) {
+            layoutEditing(top, rowHeight)
+            ROWS.forEachIndexed { row, keys ->
+                keys.forEachIndexed { column, key ->
+                    val font = if (key.length > 2) Font.SMALL else Font.STORY
+                    buttons += Button(left + column * columnWidth, top + (row + 1) * rowHeight, columnWidth, rowHeight, label(key), font = font) { press(key) }
+                }
             }
         }
-        buttons += Button(view.width - view.safeRight - 2 * 40 - 3, displayTop, 40, DISPLAY, "C", font = Font.STORY) { press("C") }
         buttons += Button(view.width - view.safeRight - 40 - 3, displayTop, 40, DISPLAY, "×", font = Font.STORY) { app.close() }
         buttons += Button(left - drawerWidth + 4, displayTop, drawerWidth - 6, TOUCH, text(if (isDrawerOpen) "calc.keys" else "calc.formulas"), skin = Skins.MAIN) { toggle() }
         if (memory.browsing) layoutList() else memory.formula?.let { layoutForm(it) }
+        refresh()
+    }
+
+    /** The first row moves the cursor and erases: wider keys, because they are pressed many times in a row. */
+    private fun layoutEditing(y: Int, height: Int) {
+        val half = columnWidth / 2f
+        fun key(from: Int, to: Int, label: String, icon: Icon? = null, isEnabled: () -> Boolean = { entry.text.isNotEmpty() }, action: () -> Unit) {
+            val x = left + (from * half).toInt()
+            buttons += Button(x, y, left + (to * half).toInt() - x, height, label, icon, font = Font.STORY, isEnabled = isEnabled, action = action)
+        }
+        key(0, 3, "", Icons.LEFT, { entry.cursor > 0 }) { move(entry::moveLeft) }
+        key(3, 6, "", Icons.RIGHT, { entry.cursor < entry.text.length }) { move(entry::moveRight) }
+        key(6, 10, "C") { press("C") }
+        key(10, 14, "←", isEnabled = { entry.cursor > 0 }) { press("←") }
+    }
+
+    private fun move(by: () -> Unit) {
+        by()
+        freshField = false
         refresh()
     }
 
@@ -91,16 +117,15 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
         memory.browsing = false
         memory.formula = formula
         memory.fields.clear()
-        formula.inputs.forEach { memory.fields += app.texts.number(it.initial, 0) }
-        memory.field = 0
+        formula.inputs.forEach { memory.fields += InputLine(app.texts.number(it.initial, 0)) }
+        openField(0)
         rebuild()
     }
 
     private fun layoutForm(formula: Formula) {
         formula.inputs.forEachIndexed { index, _ ->
             buttons += Button(left - drawerWidth + 4, displayTop + (index + 1) * (TOUCH + 2), drawerWidth - 6, TOUCH, "", isSelected = { memory.field == index }) {
-                memory.field = index
-                freshField = true
+                openField(index)
                 refresh()
             }
         }
@@ -108,6 +133,12 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
 
     /** The first key pressed in a field replaces its content, as on a real form. */
     private var freshField = true
+
+    private fun openField(index: Int) {
+        memory.field = index
+        freshField = true
+        entry.moveTo(entry.text.length)
+    }
 
     private fun toggle() {
         if (isDrawerOpen) {
@@ -119,16 +150,13 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
         rebuild()
     }
 
-    private var entry: String
-        get() = if (memory.formula != null) memory.fields[memory.field] else memory.expression
-        set(value) {
-            if (memory.formula != null) memory.fields[memory.field] = value else memory.expression = value
-        }
+    /** The line being written: the sum, or a field of the open law. */
+    private val entry: InputLine get() = if (memory.formula != null) memory.fields[memory.field] else memory.expression
 
     private fun press(key: String) {
         when (key) {
-            "C" -> entry = ""
-            "←" -> entry = withoutLastKey(entry)
+            "C" -> entry.replace("")
+            "←" -> entry.erase()
             "=" -> {
                 conclude()
                 return
@@ -145,25 +173,19 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
         refresh()
     }
 
-    /** Takes away a function name together with its bracket, because they were typed with one key. */
-    private fun withoutLastKey(text: String): String =
-        if (text.endsWith("(")) text.dropLast(1).trimEnd { it.isLetter() || it == '√' } else text.dropLast(1)
-
     private fun type(text: String) {
-        if (memory.formula != null && freshField) entry = ""
-        val limit = if (memory.formula == null) MAX_LENGTH else FIELD_LENGTH
-        if (entry.length + text.length <= limit) entry += text
+        if (memory.formula != null && freshField) entry.replace("")
+        entry.insert(text, if (memory.formula == null) MAX_LENGTH else FIELD_LENGTH)
     }
 
     /** Computes the expression, or moves to the next field of the form. */
     private fun conclude() {
         if (memory.formula != null) {
-            memory.field = (memory.field + 1) % memory.fields.size
-            freshField = true
+            openField((memory.field + 1) % memory.fields.size)
         } else {
-            val value = Expression.evaluate(memory.expression) ?: return
+            val value = Expression.evaluate(memory.expression.text) ?: return
             memory.last = value
-            memory.expression = reusable(value)
+            memory.expression.replace(reusable(value))
             celebrate(value)
         }
         refresh()
@@ -178,8 +200,8 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
 
     private fun refresh() {
         val formula = memory.formula
-        result = if (formula == null) Expression.evaluate(memory.expression) else {
-            val values = memory.fields.map { Expression.evaluate(it) }
+        result = if (formula == null) Expression.evaluate(memory.expression.text) else {
+            val values = memory.fields.map { Expression.evaluate(it.text) }
             if (values.any { it == null }) null else formula.compute(DoubleArray(values.size) { values[it]!! }).takeIf { it.isFinite() }
         }
         if (formula != null) result?.let {
@@ -187,9 +209,23 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
             memory.last = it
         }
         resultText = result?.let { app.texts.precise(it) } ?: text("calc.error")
+        // Only a part of a long line fits on the display: the one around the cursor.
+        val room = (displayWidth - 10) / Font.SMALL.advance
+        first = first.coerceIn(0, (entry.text.length - room).coerceAtLeast(0)).coerceIn((entry.cursor - room).coerceAtLeast(0), entry.cursor)
     }
 
     private var resultText = ""
+
+    /** First character on the display. */
+    private var first = 0
+
+    private val displayWidth get() = view.width - view.safeRight - 40 - 6 - left
+
+    /** A tap on the display moves the cursor there, and so does dragging. */
+    override fun touch(kind: Touch, x: Int, y: Int) {
+        if (memory.browsing || y !in displayTop until displayTop + DISPLAY || x !in left until left + displayWidth) return
+        move { entry.moveTo(first + ((x - left - 6) / Font.SMALL.advance.toFloat()).roundToInt()) }
+    }
 
     override fun update(seconds: Float) {
         towel = (towel - seconds).coerceAtLeast(0f)
@@ -199,15 +235,17 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
         val panelLeft = if (isDrawerOpen) left - drawerWidth else left
         raster.fillRect(panelLeft, displayTop - 4, view.width - panelLeft, view.height - displayTop + 4, Palette.INK)
         raster.frame(panelLeft, displayTop - 4, view.width - view.safeRight - panelLeft, view.height - displayTop + 4, Palette.MOSS)
-        val width = view.width - view.safeRight - 2 * 40 - 6 - left
+        val width = displayWidth
         raster.fillRect(left + 2, displayTop, width, DISPLAY, Palette.PINE)
-        // Only the end of a long expression fits on the display.
-        val typed = entry
-        val from = (typed.length - (width - 8) / Font.SMALL.advance).coerceAtLeast(0)
-        val end = Font.SMALL.draw(raster, typed, left + 6, displayTop + 3, Palette.GLOW, from)
-        if (app.clock % 1f < 0.5f) raster.fillRect(end, displayTop + 13, 5, 1, Palette.GLOW)
+        if (!memory.browsing) drawLine(raster)
         if (memory.formula == null) Font.LARGE.drawRight(raster, resultText, left + width - 4, displayTop + 17, Palette.CREAM)
         if (towel > 0f) drawTowel(raster, left + 8, displayTop + 18)
+    }
+
+    private fun drawLine(raster: Raster) {
+        val room = (displayWidth - 10) / Font.SMALL.advance
+        Font.SMALL.draw(raster, entry.text, left + 6, displayTop + 3, Palette.GLOW, first, minOf(entry.text.length, first + room))
+        if (app.clock % 1f < 0.6f) raster.fillRect(left + 5 + (entry.cursor - first) * Font.SMALL.advance, displayTop + 2, 1, 14, Palette.LAMP)
     }
 
     override fun paintOver(raster: Raster) {
@@ -221,7 +259,7 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
             val color = if (active) Palette.INK else Palette.GLOW
             Font.STORY.draw(raster, term.symbol, x, y + 10, color)
             Font.SMALL.drawRight(raster, term.unit, right, y + 12, color)
-            drawNumber(raster, memory.fields[index], Font.STORY, x + SYMBOL, right - unitWidth(term), y + 10, color)
+            drawNumber(raster, memory.fields[index].text, Font.STORY, x + SYMBOL, right - unitWidth(term), y + 10, color)
         }
         val y = displayTop + (formula.inputs.size + 1) * (TOUCH + 2) + 4
         Font.STORY_BOLD.draw(raster, formula.result.symbol, x, y + 4, Palette.LAMP)
@@ -260,7 +298,7 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
         const val FIELD_LENGTH = 16
 
         val ROWS = listOf(
-            listOf("7", "8", "9", "÷", "(", ")", "←"),
+            listOf("7", "8", "9", "÷", "(", ")", "×10^"),
             listOf("4", "5", "6", "×", "^", "√", "LAST"),
             listOf("1", "2", "3", "−", "log", "10^x", "π"),
             listOf("0", ".", "=", "+", "ln", "e^x", "x²"),

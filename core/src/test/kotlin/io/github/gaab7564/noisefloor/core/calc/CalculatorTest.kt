@@ -47,4 +47,45 @@ class CalculatorTest {
         assertEquals(20.0, compute("distance", 80.0, 44.0, 10.0), 0.1)
         assertEquals(5.4, compute("straight", 5.0, 2.0), 0.05)
     }
+
+    private fun InputLine.shown() = text.substring(0, cursor) + "|" + text.substring(cursor)
+
+    @Test
+    fun `text can be typed and erased anywhere in a line`() {
+        val line = InputLine("12+5")
+        repeat(2) { line.moveLeft() }
+        line.insert("3", 40)
+        assertEquals("123|+5", line.shown())
+        repeat(2) { line.erase() }
+        assertEquals("1|+5", line.shown())
+        line.moveTo(99)
+        line.moveRight()
+        assertEquals("1+5|", line.shown())
+        line.moveTo(-1)
+        line.moveLeft()
+        line.erase()
+        assertEquals("|1+5", line.shown())
+        line.insert("12345", 7)
+        assertEquals("|1+5", line.shown())
+    }
+
+    @Test
+    fun `the name of a function is a single key`() {
+        val line = InputLine("2×log(√(9)")
+        line.moveLeft()
+        line.moveLeft()
+        assertEquals("2×log(√(|9)", line.shown())
+        line.moveLeft()
+        assertEquals("2×log(|√(9)", line.shown())
+        line.moveLeft()
+        assertEquals("2×|log(√(9)", line.shown())
+        line.moveRight()
+        assertEquals("2×log(|√(9)", line.shown())
+        line.moveTo(4)
+        assertEquals("2×|log(√(9)", line.shown())
+        line.moveTo(8)
+        line.erase()
+        line.erase()
+        assertEquals("2×|9)", line.shown())
+    }
 }
