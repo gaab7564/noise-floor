@@ -22,6 +22,17 @@ object Skins {
     val MAIN = Skin(Palette.INK, Palette.SODIUM, Palette.LAMP, Palette.SODIUM, Palette.INK, Palette.DUSK)
 }
 
+/** When a button does its work. */
+enum class Acts {
+    WHEN_RELEASED,
+
+    /** Like the keys of a typewriter. */
+    AT_ONCE,
+
+    /** At once, and again and again while it is held. */
+    REPEATEDLY,
+}
+
 /**
  * A rectangle that can be pressed.
  *
@@ -37,6 +48,7 @@ class Button(
     val skin: Skin = Skins.LAB,
     val font: Font = Font.SMALL,
     val holdSeconds: Float = 0f,
+    val acts: Acts = Acts.WHEN_RELEASED,
     val isEnabled: () -> Boolean = { true },
     val isSelected: () -> Boolean = { false },
     val action: () -> Unit,
@@ -122,6 +134,22 @@ class Paragraph(val text: String, val font: Font, val width: Int, private val le
 
     /** Position in [text] of the end of a line. */
     fun endOf(line: Int): Int = ends[line]
+
+    /** Line where a cursor is shown when it is before the character at [place]. */
+    fun lineOf(place: Int): Int {
+        var line = starts.size - 1
+        while (starts[line] > place) line--
+        return line
+    }
+
+    /** Distance of a cursor from the left side. */
+    fun xOf(place: Int): Int = (place - starts[lineOf(place)]) * font.advance
+
+    /** Position in [text] nearest to a point of the paragraph. */
+    fun placeAt(x: Int, y: Int): Int {
+        val line = Math.floorDiv(y, lineHeight).coerceIn(0, starts.size - 1)
+        return (starts[line] + Math.floorDiv(x + font.advance / 2, font.advance)).coerceIn(starts[line], ends[line])
+    }
 
     /** Draws the first [characters] characters. */
     fun draw(raster: Raster, x: Int, y: Int, color: Int, characters: Int = text.length) {

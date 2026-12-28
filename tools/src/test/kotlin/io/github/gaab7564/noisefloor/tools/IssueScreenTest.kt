@@ -7,6 +7,7 @@ import io.github.gaab7564.noisefloor.ui.Touch
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import io.github.gaab7564.noisefloor.ui.screens.IssueScreen
 import io.github.gaab7564.noisefloor.ui.screens.TitleScreen
+import io.github.gaab7564.noisefloor.ui.screens.WritingScreen
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -32,13 +33,21 @@ class IssueScreenTest {
         robot.press("title.report")
         assertFalse(isEnabled("issue.send"))
         assertTrue(app.texts["issue.warning"] in words())
-        platform.typing = "The door\nis stuck"
         robot.press("issue.write")
+        robot.writeText("The door\nis stuck")
+        robot.press("common.done")
+        robot.press("issue.topic")
+        robot.pressLabel("MISSION 4")
         for (line in listOf("[Bug] Mission 4", "The door", "is stuck", "Game version: 1.0.0", "Android version: 16", "Phone: TEST-PHONE", "Language: English", "Mission: 4", "Variant: 1 of 3")) {
             assertTrue(line in words(), line)
         }
         assertEquals(emptyList(), platform.pages)
         robot.press("issue.send")
+        // The page is ready for the next report, but the last one is not lost.
+        assertFalse("The door" in words())
+        assertTrue("[Bug] Game" in words() && !isEnabled("issue.send"))
+        robot.press("issue.restore")
+        assertTrue("The door" in words() && "[Bug] Mission 4" in words())
         robot.press("issue.improvement")
         robot.press("issue.send")
         val end = "title=%5BBug%5D%20Mission%204&description=The%20door%0Ais%20stuck&details=Game%20version%3A%201.0.0%0AAndroid%20version%3A%2016" +
@@ -51,13 +60,17 @@ class IssueScreenTest {
     fun `without a browser there is still the clipboard`() {
         platform.hasBrowser = false
         robot.press("title.report")
-        platform.typing = "Text"
         robot.press("issue.write")
+        robot.writeText("Text")
+        robot.press("common.done")
+        // Who has not said what the report is about is asked before it leaves.
         robot.press("issue.send")
+        robot.press("issue.topic.calculator")
         assertTrue(app.texts.format("issue.noBrowser", IssueReport.ISSUES) in words())
+        assertTrue("Text" in words())
         robot.press("issue.copy")
         assertTrue(app.texts.format("issue.copied", IssueReport.ISSUES) in words())
-        assertTrue(platform.clipboard.startsWith("[Bug] Mission 4\n\nText\n\nGame version: 1.0.0\n"))
+        assertTrue(platform.clipboard.startsWith("[Bug] Calculator\n\nText\n\nGame version: 1.0.0\n"))
         // The warning comes back by itself.
         app.play(11f)
         assertTrue(app.texts["issue.warning"] in words())
@@ -66,12 +79,14 @@ class IssueScreenTest {
     @Test
     fun `the text is kept until the game is closed`() {
         robot.press("title.report")
-        platform.typing = "Text"
         val screen = app.top
         robot.tap(200, 100)
+        assertIs<WritingScreen>(app.top)
+        robot.writeText("Text")
+        // The Back gesture keeps what was written too.
+        app.back()
         assertEquals("Text", app.issue.text)
         // Dragging scrolls and does not open the keyboard.
-        platform.typing = "Other"
         app.touch(Touch.DOWN, 200, 100)
         app.touch(Touch.MOVE, 200, 60)
         app.touch(Touch.UP, 200, 60)
@@ -105,16 +120,25 @@ class IssueScreenTest {
             robot.press("title.report")
             for (kind in listOf("issue.bug", "issue.improvement")) for ((index, text) in typed.withIndex()) {
                 robot.press(kind)
-                platform.typing = text
-                robot.press("issue.write")
+                app.issue.text = text
+                app.play(11f)
+                app.top.rebuild()
                 look("$kind $index")
-                if (text.startsWith("日")) assertTrue(app.texts["issue.cut"].take(20) in textOf(app))
+                assertEquals(text.startsWith("日") || text.startsWith("è"), app.texts["issue.cut"].take(20) in textOf(app))
+                robot.press("issue.write")
+                look("$kind $index writing")
+                robot.pressLabel("?123")
+                look("$kind $index symbols")
+                robot.press("common.done")
+                robot.press("issue.topic")
+                look("$kind $index topic")
+                robot.press("issue.topic.reports")
                 if (text.isEmpty()) continue
+                robot.press("issue.copy")
+                look("$kind $index copied")
                 platform.hasBrowser = index % 2 == 0
                 robot.press("issue.send")
                 look("$kind $index sent")
-                robot.press("issue.copy")
-                look("$kind $index copied")
             }
         }
         inspector.assertNoProblems()

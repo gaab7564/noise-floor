@@ -14,8 +14,8 @@ import kotlin.test.assertTrue
 class IssueReportTest {
     private val phone = Phone("1.2.3", "16", "Model & Co. #1")
 
-    private fun report(text: String, kind: IssueKind = IssueKind.BUG, edit: Profile.() -> Unit = {}) =
-        IssueReport(kind, text, phone, Profile().also(edit))
+    private fun report(text: String, kind: IssueKind = IssueKind.BUG, topic: IssueTopic = IssueTopic.GAME, edit: Profile.() -> Unit = {}) =
+        IssueReport(kind, topic, text, phone, Profile().also(edit))
 
     /** Reads an address as a server does. */
     private fun fields(report: IssueReport): Map<String, String> {
@@ -38,10 +38,10 @@ class IssueReportTest {
         }
         val details = "Game version: 1.2.3\nAndroid version: 16\nPhone: Model & Co. #1\nLanguage: Italian\nMission: 3\nVariant: 2 of 3"
         assertEquals(
-            mapOf("template" to "bug_report.yml", "title" to "[Bug] Mission 3", "description" to text, "details" to details),
+            mapOf("template" to "bug_report.yml", "title" to "[Bug] Game", "description" to text, "details" to details),
             fields(report),
         )
-        assertEquals("[Bug] Mission 3\n\n$text\n\n$details\n", report.plainText)
+        assertEquals("[Bug] Game\n\n$text\n\n$details\n", report.plainText)
         assertFalse(report.isCut)
         assertFalse("SECRET" in report.address + report.plainText)
     }
@@ -49,20 +49,26 @@ class IssueReportTest {
     @Test
     fun `without a game there is no mission`() {
         val report = report("More music", IssueKind.IMPROVEMENT)
-        assertEquals("[Improvement] No game in progress", report.title)
+        assertEquals("[Improvement] Game", report.title)
+        assertTrue(IssueTopic.all(Profile()).none { it.mission > 0 })
         assertTrue(report.details.endsWith("Mission: none\nVariant: none"))
         assertEquals("improvement.yml", fields(report)["template"])
     }
 
     @Test
-    fun `the title only ever has a number`() {
-        for (kind in IssueKind.entries) for (number in 1..Missions.count) {
-            val report = report("x", kind) {
-                startMission(number)
-                started = true
-            }
-            assertEquals("[${kind.tag}] Mission $number", report.title)
+    fun `the title says what the report is about`() {
+        val profile = Profile().also {
+            it.started = true
+            it.startMission(3)
         }
+        val topics = IssueTopic.all(profile)
+        assertEquals(listOf("Mission 1", "Mission 2", "Mission 3"), topics.filter { it.mission > 0 }.map { it.title })
+        assertEquals(topics.size, topics.map { it.title }.toSet().size)
+        for (kind in IssueKind.entries) for (topic in topics) {
+            assertEquals("[${kind.tag}] ${topic.title}", fields(report("x", kind, topic))["title"])
+        }
+        profile.startMission(Missions.count)
+        assertEquals(Missions.count, IssueTopic.all(profile).count { it.mission > 0 })
     }
 
     @Test
@@ -71,6 +77,8 @@ class IssueReportTest {
             val written = "." + letter.repeat(20_000) + "."
             val report = report(written)
             assertTrue(report.isCut)
+            assertFalse(IssueReport.fits(written))
+            assertTrue(IssueReport.fits(report.text))
             assertTrue(report.text.isNotEmpty() && report.text.length <= IssueReport.MAX_LENGTH)
             assertTrue(written.startsWith(report.text))
             assertTrue(report.address.length < 4000)

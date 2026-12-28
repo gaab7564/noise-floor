@@ -10,6 +10,34 @@ enum class IssueKind(val tag: String, val template: String) {
     IMPROVEMENT("Improvement", "improvement.yml"),
 }
 
+/**
+ * What a report is about: the end of its title.
+ *
+ * @property name the end of the key of its label
+ * @property mission zero if it is not about a mission
+ */
+class IssueTopic private constructor(val name: String, val title: String, val mission: Int = 0) {
+    companion object {
+        val GAME = IssueTopic("game", "Game")
+
+        private val GENERAL = listOf(
+            GAME,
+            IssueTopic("story", "Story"),
+            IssueTopic("planning", "Planning"),
+            IssueTopic("calculator", "Calculator"),
+            IssueTopic("manual", "Manual"),
+            IssueTopic("sound", "Sound"),
+            IssueTopic("settings", "Settings"),
+            IssueTopic("language", "Language"),
+            IssueTopic("reports", "Reports"),
+        )
+
+        /** Missions are named by number only, and never those that are still to come, so nothing is given away. */
+        fun all(profile: Profile): List<IssueTopic> =
+            GENERAL + (1..(if (profile.started) profile.mission else 0)).map { IssueTopic("mission", "Mission $it", it) }
+    }
+}
+
 /** The machine the game runs on. Nothing else about it is ever read. */
 class Phone(val gameVersion: String, val androidVersion: String, val model: String)
 
@@ -19,9 +47,8 @@ class Phone(val gameVersion: String, val androidVersion: String, val model: Stri
  *
  * Titles and [details] are always in English, like the pages they end up on.
  */
-class IssueReport(kind: IssueKind, written: String, phone: Phone, profile: Profile) {
-    /** It names the mission by number only, so it gives nothing away. */
-    val title: String = "[${kind.tag}] " + if (profile.started) "Mission ${profile.mission}" else "No game in progress"
+class IssueReport(kind: IssueKind, topic: IssueTopic, written: String, phone: Phone, profile: Profile) {
+    val title: String = "[${kind.tag}] ${topic.title}"
 
     /** What the player wrote, as much as the address can hold. */
     val text: String = limited(tidy(written))
@@ -60,6 +87,9 @@ class IssueReport(kind: IssueKind, written: String, phone: Phone, profile: Profi
          * first gets the address encoded a second time, and servers refuse what is longer than about 8000.
          */
         const val MAX_ENCODED = 3000
+
+        /** False if a text would be cut. */
+        fun fits(text: String): Boolean = limited(text).length == text.length
 
         private fun tidy(text: String) = text.replace("\r\n", "\n").replace('\t', ' ').trim()
 

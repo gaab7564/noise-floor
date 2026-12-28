@@ -80,6 +80,23 @@ class Robot(val app: App) {
         press("common.ok")
     }
 
+    /** Writes on the page for longer texts, looking for each character like a person. */
+    fun writeText(text: String) {
+        for (char in text) {
+            if (key(char) == null) labelled(if (char.isLetter()) "ABC" else "?123")?.let(::press)
+            if (key(char) == null) press(app.top.controls.first { it.icon == Icons.SHIFT })
+            press(checkNotNull(key(char)) { "no key for $char" })
+        }
+    }
+
+    private fun key(char: Char): Button? = when (char) {
+        ' ' -> button("keyboard.space")
+        '\n' -> app.top.controls.first { it.icon == Icons.ENTER }
+        else -> labelled(char.toString())
+    }
+
+    private fun labelled(label: String): Button? = app.top.controls.firstOrNull { it.label == label }
+
     fun pressLabel(label: String) = press(app.top.controls.first { it.label == label })
 }
 

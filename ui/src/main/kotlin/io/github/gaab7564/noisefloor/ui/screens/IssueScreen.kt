@@ -2,6 +2,7 @@ package io.github.gaab7564.noisefloor.ui.screens
 
 import io.github.gaab7564.noisefloor.core.issue.IssueKind
 import io.github.gaab7564.noisefloor.core.issue.IssueReport
+import io.github.gaab7564.noisefloor.core.issue.IssueTopic
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Button
 import io.github.gaab7564.noisefloor.ui.Paragraph
@@ -20,6 +21,27 @@ import kotlin.math.abs
 class IssueDraft {
     var kind = IssueKind.BUG
     var text = ""
+
+    /** Null until the player says what the report is about. */
+    var topic: IssueTopic? = null
+
+    private var sentText = ""
+    private var sentTopic: IssueTopic? = null
+
+    val canRestore: Boolean get() = text.isEmpty() && sentText.isNotEmpty()
+
+    /** Makes room for the next report. The browser does not say how it ended, so this one can still be called back. */
+    fun clear() {
+        sentText = text
+        sentTopic = topic
+        text = ""
+        topic = null
+    }
+
+    fun restore() {
+        text = sentText
+        topic = sentTopic
+    }
 }
 
 /**
@@ -50,12 +72,12 @@ class IssueScreen(app: App) : Screen(app) {
     private val bodyHeight get() = adviceY - 5 - TOP
 
     override fun layout() {
-        report = IssueReport(draft.kind, draft.text, app.platform.phone, app.profile)
+        report = IssueReport(draft.kind, draft.topic ?: IssueTopic.GAME, draft.text, app.platform.phone, app.profile)
         val kind = draft.kind.name.lowercase()
         words = Paragraph(report.text.ifEmpty { text("issue.empty.$kind") }, Font.SMALL, fieldWidth - 2 * PADDING)
         heading = Paragraph(report.title, Font.SMALL, DETAILS)
         details = Paragraph(report.details, Font.SMALL, DETAILS)
-        advice = Paragraph(message.ifEmpty { text("issue.warning") }, Font.SMALL, right - left)
+        advice = Paragraph(message.ifEmpty { text(if (report.isCut) "issue.cut" else "issue.warning") }, Font.SMALL, right - left)
         scroll.resize(content = maxOf(words.height, heading.height + details.height) + 2 * PADDING, window = bodyHeight)
 
         IssueKind.entries.forEachIndexed { index, option ->
@@ -67,6 +89,9 @@ class IssueScreen(app: App) : Screen(app) {
             }
         }
 
+        val kinds = right - IssueKind.entries.size * (KIND + 4)
+        buttons += Button(kinds - TOPIC, 4, TOPIC, TOUCH, text("issue.topic"), skin = Skins.TAPE) { chooseTopic {} }
+
         val width = (right - left + 4) / 4 - 4
         fun action(index: Int, key: String, skin: Skin, needsText: Boolean = false, action: () -> Unit) {
             val x = left + index * (width + 4)
@@ -74,18 +99,33 @@ class IssueScreen(app: App) : Screen(app) {
         }
         action(0, "common.back", Skins.TAPE) { app.close() }
         action(1, "issue.write", if (report.text.isEmpty()) Skins.MAIN else Skins.TAPE, action = ::write)
-        action(2, "issue.copy", Skins.TAPE, needsText = true, action = ::copy)
+        if (draft.canRestore) action(2, "issue.restore", Skins.TAPE, action = ::restore) else action(2, "issue.copy", Skins.TAPE, needsText = true, action = ::copy)
         action(3, "issue.send", Skins.MAIN, needsText = true, action = ::send)
     }
 
     private fun write() {
-        app.platform.editText(text("issue.ask.${draft.kind.name.lowercase()}"), draft.text, IssueReport.MAX_LENGTH) { typed ->
-            draft.text = typed
+        val question = text("issue.ask.${draft.kind.name.lowercase()}")
+        app.open(
+            WritingScreen(app, question, report.text, IssueReport.MAX_LENGTH, IssueReport::fits) { typed ->
+                draft.text = typed.trim()
+                scroll.toStart()
+                say("")
+            },
+        )
+    }
+
+    /** Asks what the report is about, then goes on. */
+    private fun chooseTopic(next: () -> Unit) = app.open(
+        TopicPanel(app, draft.topic) {
+            draft.topic = it
             rebuild()
-            draft.text = report.text
-            scroll.toStart()
-            say(if (report.isCut) text("issue.cut") else "")
-        }
+            next()
+        },
+    )
+
+    private fun restore() {
+        draft.restore()
+        say("")
     }
 
     private fun copy() {
@@ -94,9 +134,15 @@ class IssueScreen(app: App) : Screen(app) {
     }
 
     private fun send() {
-        if (app.platform.openBrowser(report.address)) return
-        app.play(Effect.REFUSE)
-        say(app.texts.format("issue.noBrowser", IssueReport.ISSUES))
+        if (draft.topic == null) return chooseTopic(::send)
+        if (app.platform.openBrowser(report.address)) {
+            draft.clear()
+            scroll.toStart()
+            say(text("issue.sent"))
+        } else {
+            app.play(Effect.REFUSE)
+            say(app.texts.format("issue.noBrowser", IssueReport.ISSUES))
+        }
     }
 
     /** Takes the place of the warning for a while. */
@@ -149,7 +195,10 @@ class IssueScreen(app: App) : Screen(app) {
         const val DETAILS = 156
 
         /** Width of the buttons that choose the kind of report. */
-        const val KIND = 96
+        const val KIND = 92
+
+        /** Width of the button that chooses the topic. */
+        const val TOPIC = 74
         const val TAP_SLOP = 6
         const val MESSAGE_SECONDS = 10f
     }

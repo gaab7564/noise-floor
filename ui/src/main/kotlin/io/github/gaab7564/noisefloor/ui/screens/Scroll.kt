@@ -27,6 +27,11 @@ class Scroll {
         offset = limit
     }
 
+    /** Moves as little as possible to show what is between two heights. */
+    fun show(top: Int, bottom: Int) {
+        offset = offset.coerceIn(bottom - window, maxOf(top, bottom - window)).coerceIn(0, limit)
+    }
+
     fun touch(kind: Touch, y: Int) {
         if (kind == Touch.DOWN) {
             grabbedAt = y

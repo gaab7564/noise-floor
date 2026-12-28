@@ -28,15 +28,10 @@ class FakePlatform(var saved: String? = null, var time: Long = 0L, model: String
 
     override val phone = Phone("1.0.0", "16", model)
 
-    /** What the next text field will be filled with. */
-    var typing = ""
-
     /** Every page opened in the browser. Without one there is no browser. */
     val pages = ArrayList<String>()
     var hasBrowser = true
     var clipboard = ""
-
-    override fun editText(title: String, text: String, maxLength: Int, onDone: (String) -> Unit) = onDone(typing.take(maxLength))
 
     override fun openBrowser(address: String): Boolean {
         if (hasBrowser) pages += address

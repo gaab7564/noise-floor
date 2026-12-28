@@ -12,7 +12,7 @@ body:
     id: description
     attributes:
       label: Your idea
-      description: What would you change, and what would be better for it?
+      description: What would you change, and what would be better for it? You can add pictures here too.
     validations:
       required: true
   - type: textarea

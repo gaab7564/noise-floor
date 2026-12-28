@@ -40,6 +40,9 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
     private var lastFrame = 0L
     private var lastTouch = 0L
 
+    /** The finger that the game follows. */
+    private var finger = NO_FINGER
+
     init {
         holder.addCallback(this)
         isHapticFeedbackEnabled = true
@@ -128,22 +131,48 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
         }
     }
 
-    /** The game has no use for more than one finger, so only the first one counts. */
+    /**
+     * The game has no use for more than one finger, so only the first one counts. On a keyboard it is the last
+     * one instead: whoever types with two thumbs touches a key before leaving the one before.
+     */
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         lastTouch = System.nanoTime()
-        val x = game.view.toPictureX(event.x)
-        val y = game.view.toPictureY(event.y)
+        val changed = event.actionIndex
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> game.touch(Touch.DOWN, x, y)
-            MotionEvent.ACTION_MOVE -> game.touch(Touch.MOVE, x, y)
-            MotionEvent.ACTION_UP -> game.touch(Touch.UP, x, y)
-            MotionEvent.ACTION_CANCEL -> game.touch(Touch.CANCEL, x, y)
+            MotionEvent.ACTION_DOWN -> press(event, changed)
+            MotionEvent.ACTION_POINTER_DOWN -> if (game.top.isKeyboard) {
+                val last = event.findPointerIndex(finger)
+                if (last >= 0) pass(Touch.UP, event, last)
+                press(event, changed)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val index = event.findPointerIndex(finger)
+                if (index >= 0) pass(Touch.MOVE, event, index)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(changed) == finger) {
+                finger = NO_FINGER
+                pass(Touch.UP, event, changed)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                finger = NO_FINGER
+                pass(Touch.CANCEL, event, 0)
+            }
         }
         return true
     }
 
+    private fun press(event: MotionEvent, index: Int) {
+        finger = event.getPointerId(index)
+        pass(Touch.DOWN, event, index)
+    }
+
+    private fun pass(kind: Touch, event: MotionEvent, index: Int) {
+        game.touch(kind, game.view.toPictureX(event.getX(index)), game.view.toPictureY(event.getY(index)))
+    }
+
     private companion object {
+        const val NO_FINGER = -1
         const val OPAQUE = 0xFF shl 24
         const val BORDER = 0xFF07080F.toInt()
         const val AWAKE_NANOS = 300_000_000_000L

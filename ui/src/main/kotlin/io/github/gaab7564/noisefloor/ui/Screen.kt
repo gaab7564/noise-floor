@@ -21,6 +21,9 @@ abstract class Screen(protected val app: App) {
     /** Panels are drawn over the screen below, which stays visible. */
     open val isPanel: Boolean = false
 
+    /** True if the player types here with more than one finger. */
+    open val isKeyboard: Boolean = false
+
     protected val view: Viewport get() = app.view
 
     protected fun text(key: String): String = app.texts[key]
@@ -64,11 +67,20 @@ abstract class Screen(protected val app: App) {
 
     private fun holdButton(seconds: Float) {
         val button = pressed ?: return
+        if (button.acts == Acts.REPEATEDLY) return repeatButton(button, seconds)
         if (button.holdSeconds == 0f) return
         heldFor += seconds
         if (heldFor >= button.holdSeconds) {
             pressed = null
             app.platform.vibrate(Pulse.HOLD)
+            button.action()
+        }
+    }
+
+    private fun repeatButton(button: Button, seconds: Float) {
+        heldFor += seconds
+        while (heldFor >= REPEAT_DELAY && pressed === button && button.isEnabled()) {
+            heldFor -= REPEAT_PERIOD
             button.action()
         }
     }
@@ -80,7 +92,9 @@ abstract class Screen(protected val app: App) {
                 heldFor = 0f
                 isOnPage = buttons.none { it.contains(x, y) }
                 if (isOnPage) touch(kind, x, y)
-                if (pressed != null) app.platform.vibrate(Pulse.TOUCH)
+                val button = pressed ?: return
+                app.platform.vibrate(Pulse.TOUCH)
+                if (button.acts != Acts.WHEN_RELEASED) act(button)
             }
             Touch.MOVE -> if (isOnPage) touch(kind, x, y) else if (pressed?.contains(x, y) == false) pressed = null
             Touch.CANCEL -> {
@@ -93,16 +107,26 @@ abstract class Screen(protected val app: App) {
                 if (isOnPage) {
                     isOnPage = false
                     touch(kind, x, y)
-                } else if (button != null && button.holdSeconds == 0f && button.contains(x, y)) {
-                    app.play(Effect.CLICK)
-                    button.action()
+                } else if (button != null && button.acts == Acts.WHEN_RELEASED && button.holdSeconds == 0f && button.contains(x, y)) {
+                    act(button)
                 }
             }
         }
     }
 
+    private fun act(button: Button) {
+        app.play(Effect.CLICK)
+        button.action()
+    }
+
     /** Lets the tests reach every control. */
     val controls: List<Button> get() = buttons
+
+    private companion object {
+        /** Seconds before a key that is held repeats, and between one time and the next. */
+        const val REPEAT_DELAY = 0.4f
+        const val REPEAT_PERIOD = 0.06f
+    }
 }
 
 /** [CANCEL] means that the system took the finger away, for example for a gesture of its own. */

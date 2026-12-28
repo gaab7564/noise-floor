@@ -12,7 +12,7 @@ body:
     id: description
     attributes:
       label: What happened
-      description: What did you do, what did you expect and what happened instead?
+      description: What did you do, what did you expect and what happened instead? You can add pictures here too.
     validations:
       required: true
   - type: textarea
