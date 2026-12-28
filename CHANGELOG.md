@@ -22,7 +22,7 @@ All notable changes to this game are listed here. The format is based on
 
 - Reports are written on a page of the game with its own keyboard, no longer in a floating box (#4).
 - After SEND the report page is empty again. RESTORE brings the last text back (#4).
-- The app grows from 0.25 MB to about 30 MB, because of the translator.
+- The app grows from 0.25 MB to about 27 MB, because of the translator.
 
 ### Fixed
 
