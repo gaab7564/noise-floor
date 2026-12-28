@@ -1,5 +1,6 @@
 package io.github.gaab7564.noisefloor.core.text
 
+import io.github.gaab7564.noisefloor.core.calc.Expression
 import io.github.gaab7564.noisefloor.core.save.Profile
 import io.github.gaab7564.noisefloor.core.story.Ending
 import io.github.gaab7564.noisefloor.core.story.Scene
@@ -51,5 +52,24 @@ class TextsTest {
         assertEquals("\u22120.4", Texts(Language.ENGLISH).number(-0.36, 1))
         assertEquals("12,50", Texts(Language.ITALIAN).number(12.5, 2))
         assertEquals("0", Texts(Language.ENGLISH).number(-0.2, 0))
+    }
+
+    @Test
+    fun `calculated numbers are never too long`() {
+        val english = Texts(Language.ENGLISH)
+        val expected = mapOf(
+            0.0 to "0", 42.0 to "42", -0.5 to "\u22120.5", 1.0 / 3 to "0.333333", 1234567.0 to "1234570", 9.87654e9 to "9876540000",
+            1e10 to "1×10^10", -1.0e100 to "\u22121×10^100", 1.234567e-5 to "0.00001235", 1.234567e-6 to "1.23457×10^\u22126", 9.999999e9 to "1×10^10",
+        )
+        for ((value, text) in expected) assertEquals(text, english.precise(value))
+        assertEquals("1,5×10^12", Texts(Language.ITALIAN).precise(1.5e12))
+        for (value in listOf(Double.MAX_VALUE, -Double.MAX_VALUE, Double.MIN_VALUE, -1.23456789e-300)) assertTrue(english.precise(value).length <= 16)
+    }
+
+    @Test
+    fun `the calculator reads what it writes`() {
+        for (table in tables) for (value in listOf(1.5e12, -2.5e-9, 1e300, 0.001, 123456.0)) {
+            assertEquals(1.0, Expression.evaluate(table.precise(value))!! / value, 1e-5)
+        }
     }
 }

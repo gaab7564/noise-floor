@@ -1,7 +1,8 @@
 package io.github.gaab7564.noisefloor.core.text
 
-import java.math.RoundingMode
 import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
 
 /** To add a language, write its table and list it here. */
 enum class Language(val code: String, val label: String, val decimalSeparator: Char, internal val source: String) {
@@ -37,7 +38,27 @@ class Texts(val language: Language) {
         return if (rounded.signum() < 0) MINUS + digits else digits
     }
 
+    /**
+     * Up to six significant digits, without useless zeros. Numbers that are too large or too small to be read
+     * at a glance get a power of ten, written so that the calculator understands it.
+     */
+    fun precise(value: Double): String {
+        if (value == 0.0) return "0"
+        val rounded = BigDecimal(value).round(MathContext(SIGNIFICANT)).stripTrailingZeros()
+        val exponent = rounded.precision() - rounded.scale() - 1
+        if (exponent in SMALLEST_PLAIN..LARGEST_PLAIN) return number(rounded.toDouble(), rounded.scale().coerceIn(0, MOST_DECIMALS))
+        val factor = rounded.movePointLeft(exponent)
+        return number(factor.toDouble(), factor.scale().coerceAtLeast(0)) + "×10^" + number(exponent.toDouble(), 0)
+    }
+
     companion object {
+        private const val SIGNIFICANT = 6
+        private const val MOST_DECIMALS = 8
+
+        /** Powers of ten between which a number is written with all its zeros. */
+        private const val SMALLEST_PLAIN = -5
+        private const val LARGEST_PLAIN = 9
+
         const val MINUS = "\u2212"
         private const val NO_BREAK_SPACE = '\u00A0'
 

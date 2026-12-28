@@ -3,7 +3,6 @@ package io.github.gaab7564.noisefloor.ui.screens
 import io.github.gaab7564.noisefloor.core.calc.Expression
 import io.github.gaab7564.noisefloor.core.calc.Formula
 import io.github.gaab7564.noisefloor.core.calc.Term
-import io.github.gaab7564.noisefloor.core.text.Texts
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Button
 import io.github.gaab7564.noisefloor.ui.Screen
@@ -12,8 +11,6 @@ import io.github.gaab7564.noisefloor.ui.TOUCH
 import io.github.gaab7564.noisefloor.ui.gfx.Font
 import io.github.gaab7564.noisefloor.ui.gfx.Palette
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
-import java.math.BigDecimal
-import java.math.MathContext
 import kotlin.math.abs
 
 /** What is written on the calculator. It is kept while the game is open, so closing the panel loses nothing. */
@@ -136,7 +133,7 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
                 conclude()
                 return
             }
-            "LAST" -> type(app.texts.precise(memory.last))
+            "LAST" -> type(reusable(memory.last))
             "10^x" -> type("10^(")
             "x²" -> type("^2")
             "e^x" -> type("exp(")
@@ -166,11 +163,14 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
         } else {
             val value = Expression.evaluate(memory.expression) ?: return
             memory.last = value
-            memory.expression = app.texts.precise(value)
+            memory.expression = reusable(value)
             celebrate(value)
         }
         refresh()
     }
+
+    /** A number as it goes back into a sum. A power of ten needs brackets, or another power would not see all of it. */
+    private fun reusable(value: Double): String = app.texts.precise(value).let { if ('×' in it && memory.formula == null) "($it)" else it }
 
     private fun celebrate(value: Double) {
         if (abs(value - 42.0) < 1e-9) towel = 1f
@@ -221,12 +221,18 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
             val color = if (active) Palette.INK else Palette.GLOW
             Font.STORY.draw(raster, term.symbol, x, y + 10, color)
             Font.SMALL.drawRight(raster, term.unit, right, y + 12, color)
-            Font.STORY.drawRight(raster, memory.fields[index], right - unitWidth(term), y + 10, color)
+            drawNumber(raster, memory.fields[index], Font.STORY, x + SYMBOL, right - unitWidth(term), y + 10, color)
         }
         val y = displayTop + (formula.inputs.size + 1) * (TOUCH + 2) + 4
         Font.STORY_BOLD.draw(raster, formula.result.symbol, x, y + 4, Palette.LAMP)
         Font.SMALL.drawRight(raster, formula.result.unit, right, y + 6, Palette.LAMP)
-        Font.STORY_BOLD.drawRight(raster, resultText, right - unitWidth(formula.result), y + 4, Palette.CREAM)
+        drawNumber(raster, resultText, Font.STORY_BOLD, x + SYMBOL, right - unitWidth(formula.result), y + 4, Palette.CREAM)
+    }
+
+    /** Long numbers get smaller letters. */
+    private fun drawNumber(raster: Raster, number: String, font: Font, left: Int, right: Int, y: Int, color: Int) {
+        if (font.width(number) <= right - left) font.drawRight(raster, number, right, y, color)
+        else Font.SMALL.drawRight(raster, number, right, y + 2, color)
     }
 
     private fun unitWidth(term: Term) = maxOf(20, Font.SMALL.width(term.unit) + 4)
@@ -246,9 +252,12 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
         /** Columns of the list of laws. */
         const val LIST_COLUMNS = 3
 
-        /** Longest expression, and longest number in a field of a law. */
+        /** Room for the symbol in front of a field. */
+        const val SYMBOL = 20
+
+        /** Longest expression, and longest number in a field of a law: a negative one with a power of ten. */
         const val MAX_LENGTH = 40
-        const val FIELD_LENGTH = 9
+        const val FIELD_LENGTH = 16
 
         val ROWS = listOf(
             listOf("7", "8", "9", "÷", "(", ")", "←"),
@@ -257,12 +266,4 @@ class CalculatorPanel(app: App, private val memory: CalculatorMemory, private va
             listOf("0", ".", "=", "+", "ln", "e^x", "x²"),
         )
     }
-}
-
-/** Up to six significant digits, without useless zeros. */
-fun Texts.precise(value: Double): String {
-    if (value == 0.0) return "0"
-    val rounded = BigDecimal(value).round(MathContext(6)).stripTrailingZeros()
-    val decimals = rounded.scale().coerceIn(0, 8)
-    return number(rounded.toDouble(), decimals)
 }
