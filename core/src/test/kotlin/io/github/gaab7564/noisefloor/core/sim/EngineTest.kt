@@ -32,12 +32,14 @@ class EngineTest {
 
     private fun go(pace: Act, x: Int) = Step.Go(pace, corridor.cell(x, 2))
 
-    private fun play(mission: Mission, vararg steps: Step) = RunLog.record(mission, CompiledPlan.of(mission, steps.toList()).strides)
+    private fun compile(mission: Mission, steps: List<Step>) = checkNotNull(CompiledPlan.of(mission, steps))
+
+    private fun play(mission: Mission, vararg steps: Step) = RunLog.record(mission, compile(mission, steps.toList()).strides)
 
     @Test
     fun `each pace takes its time and its energy`() {
         val mission = mission()
-        fun cost(pace: Act) = CompiledPlan.of(mission, listOf(go(pace, 8))).let { it.seconds to it.timeline.last().joules }
+        fun cost(pace: Act) = compile(mission, listOf(go(pace, 8))).let { it.seconds to it.timeline.last().joules }
         assertEquals(12 to 720, cost(Act.CREEP))
         assertEquals(6 to 1800, cost(Act.WALK))
         assertEquals(3 to 3600, cost(Act.RUN))
@@ -90,7 +92,7 @@ class EngineTest {
         val microphone = Microphone("M", corridor.cell(2, 1), Ambient(20.0), onBus = true)
         val bus = PowerBus(cell = 0, slot = 0, volts = 24.0, minimum = 12.0, timeConstant = 12.0, cutFlag = 0, generatorDelay = 20)
         val mission = mission(microphone, bus = bus)
-        val deaf = CompiledPlan.of(mission, listOf(Step.Hold(Act.WAIT, 1))).strides
+        val deaf = compile(mission, listOf(Step.Hold(Act.WAIT, 1))).strides
         assertEquals(1, deaf.size)
         val engine = Engine(mission)
         val state = engine.newState()
@@ -110,7 +112,7 @@ class EngineTest {
     @Test
     fun `plans that cannot be executed say why`() {
         val mission = mission()
-        fun issue(vararg steps: Step) = CompiledPlan.of(mission, steps.toList()).issue
+        fun issue(vararg steps: Step) = compile(mission, steps.toList()).issue
         assertEquals(PlanIssue.NOT_AT_EXIT, issue(go(Act.WALK, 8)))
         assertEquals(PlanIssue.DEVICE_NOT_HERE, issue(go(Act.WALK, 8), Step.Use(0)))
         assertEquals(PlanIssue.UNREACHABLE, issue(Step.Go(Act.WALK, corridor.cell(8, 0))))

@@ -36,7 +36,7 @@ private enum class Tool { MOVE, INSPECT, RULER, COMPASS, NOTE }
 /** Where the player spends most of the game: the building, the plan and the instruments to reason about them. */
 class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
     private val draft = app.profile.draft
-    private val editor = PlanEditor(mission, draft)
+    val editor = PlanEditor(mission, draft)
     private val calculator = CalculatorMemory()
 
     lateinit var map: MapView
@@ -69,6 +69,7 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
 
     init {
         cursor = editor.plan.seconds
+        if (editor.wasCut) sayTooLong()
     }
 
     override fun layout() {
@@ -236,7 +237,7 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
             Edit.IGNORED -> Unit
             Edit.NOTHING_TO_USE -> say(text("status.nothing"))
             Edit.NO_ROUTE -> say(text("status.nowhere"))
-            Edit.TOO_LONG -> say(app.texts.format("status.tooLong", Mission.MAX_TICKS))
+            Edit.TOO_LONG -> sayTooLong()
         }
     }
 
@@ -253,6 +254,8 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
         app.save()
         rebuild()
     }
+
+    private fun sayTooLong() = say(app.texts.format("status.tooLong", Mission.MAX_TICKS))
 
     private fun say(words: String) {
         message = words

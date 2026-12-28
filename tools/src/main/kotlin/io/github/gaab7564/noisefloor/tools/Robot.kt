@@ -125,7 +125,7 @@ fun carelessPlan(mission: Mission, good: List<Step>): List<Step> {
     }
     return (hurried + slowed).first {
         val plan = CompiledPlan.of(mission, it)
-        plan.issue == PlanIssue.NONE && RunLog.record(mission, plan.strides).alarmTick > 0
+        plan != null && plan.issue == PlanIssue.NONE && RunLog.record(mission, plan.strides).alarmTick > 0
     }
 }
 

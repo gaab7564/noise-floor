@@ -172,7 +172,7 @@ class Mission(
         /** Time constants after which an exponential is as good as finished. */
         private const val SETTLED = 5
 
-        /** Longest plan the editor accepts. */
+        /** Longest plan that can be written. */
         const val MAX_TICKS = 240
     }
 }

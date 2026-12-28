@@ -15,8 +15,16 @@ enum class Edit { DONE, NOTHING_TO_USE, NO_ROUTE, TOO_LONG, IGNORED }
  * When a step is [selected], the controls change that step instead.
  */
 class PlanEditor(val mission: Mission, private val draft: Draft) {
-    var plan: CompiledPlan = CompiledPlan.of(mission, draft.steps)
+    var plan: CompiledPlan = CompiledPlan.longest(mission, draft.steps)
         private set
+
+    /** True if the saved plan was too long and has lost its last steps. */
+    val wasCut: Boolean = plan.steps.size < draft.steps.size
+
+    init {
+        if (wasCut) draft.steps.setTo(plan.steps)
+    }
+
     var caret = draft.steps.size
         private set
     var selected = -1
@@ -126,7 +134,7 @@ class PlanEditor(val mission: Mission, private val draft: Draft) {
     private fun travel(from: ArrayList<List<Step>>, to: ArrayList<List<Step>>) {
         val target = from.removeLastOrNull() ?: return
         to += steps.toList()
-        write(target)
+        write(CompiledPlan.longest(mission, target))
         caret = steps.size
         selected = -1
     }
@@ -138,21 +146,24 @@ class PlanEditor(val mission: Mission, private val draft: Draft) {
     private fun change(nextCaret: Int, keepSelection: Boolean = false, edit: (MutableList<Step>) -> Unit): Edit {
         val before = steps.toList()
         val after = before.toMutableList().also(edit)
-        val compiled = CompiledPlan.of(mission, after)
-        if (compiled.seconds > Mission.MAX_TICKS) return Edit.TOO_LONG
+        val compiled = CompiledPlan.of(mission, after) ?: return Edit.TOO_LONG
         past += before
         if (past.size > MAX_UNDO) past.removeAt(0)
         future.clear()
-        write(after)
+        write(compiled)
         caret = nextCaret.coerceIn(0, steps.size)
         if (!keepSelection) selected = -1
         return Edit.DONE
     }
 
-    private fun write(steps: List<Step>) {
-        draft.steps.clear()
-        draft.steps += steps
-        plan = CompiledPlan.of(mission, draft.steps)
+    private fun write(compiled: CompiledPlan) {
+        plan = compiled
+        draft.steps.setTo(compiled.steps)
+    }
+
+    private fun MutableList<Step>.setTo(steps: List<Step>) {
+        clear()
+        addAll(steps)
     }
 
     val isReady: Boolean get() = plan.issue == PlanIssue.NONE

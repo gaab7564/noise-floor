@@ -88,7 +88,7 @@ object Strides {
  * @property issue first problem found, or [PlanIssue.NONE]
  * @property issueStep step that causes the issue, or -1 if it concerns the plan as a whole
  */
-class CompiledPlan(
+class CompiledPlan private constructor(
     val mission: Mission,
     val steps: List<Step>,
     val strides: List<Stride>,
@@ -117,7 +117,11 @@ class CompiledPlan(
     fun cellAfter(step: Int): Int = timeline[starts[step + 1]].cell
 
     companion object {
-        fun of(mission: Mission, steps: List<Step>): CompiledPlan {
+        /**
+         * Returns null if [steps] take more than [Mission.MAX_TICKS] seconds. Such a plan cannot be played, not
+         * even to show it: the tables of the sensors end there.
+         */
+        fun of(mission: Mission, steps: List<Step>): CompiledPlan? {
             val strides = ArrayList<Stride>()
             val starts = IntArray(steps.size + 1)
             var cell = mission.start
@@ -134,8 +138,9 @@ class CompiledPlan(
             steps.forEachIndexed { index, step ->
                 starts[index] = strides.size
                 when (step) {
-                    is Step.Hold -> repeat(step.seconds) {
-                        strides += Stride(step.act, cell, cell, setting = step.setting)
+                    is Step.Hold -> {
+                        if (step.seconds > Mission.MAX_TICKS) return null
+                        repeat(step.seconds) { strides += Stride(step.act, cell, cell, setting = step.setting) }
                     }
                     is Step.Go -> {
                         val route = mission.building.route(cell, step.target)
@@ -150,6 +155,7 @@ class CompiledPlan(
                         else report(PlanIssue.DEVICE_NOT_HERE, index)
                     }
                 }
+                if (strides.size > Mission.MAX_TICKS) return null
             }
             starts[steps.size] = strides.size
 
@@ -159,6 +165,10 @@ class CompiledPlan(
             if (locked != null) return CompiledPlan(mission, plan.steps, strides, starts, PlanIssue.DEVICE_LOCKED, locked)
             return CompiledPlan(mission, plan.steps, strides, starts, overallIssue(plan), -1)
         }
+
+        /** The plan made of the first [steps], as many as can be played. */
+        fun longest(mission: Mission, steps: List<Step>): CompiledPlan =
+            (steps.size downTo 0).firstNotNullOf { of(mission, steps.take(it)) }
 
         /** True if a device is used before what it needs is done. */
         private fun isLocked(plan: CompiledPlan, step: Int): Boolean {

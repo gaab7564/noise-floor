@@ -3,6 +3,8 @@ package io.github.gaab7564.noisefloor.ui
 import io.github.gaab7564.noisefloor.core.missions.Missions
 import io.github.gaab7564.noisefloor.core.save.Profile
 import io.github.gaab7564.noisefloor.core.sim.CompiledPlan
+import io.github.gaab7564.noisefloor.core.sim.Mission
+import io.github.gaab7564.noisefloor.core.sim.PlanIssue
 import io.github.gaab7564.noisefloor.core.sim.RunLog
 import io.github.gaab7564.noisefloor.core.story.Ending
 import io.github.gaab7564.noisefloor.core.story.Finale
@@ -161,10 +163,15 @@ class App(val platform: Platform) {
         val mission = Missions.load(number, profile.variant)
         when (profile.line) {
             PLANNING -> show(PlanScreen(this, mission))
-            COMMITTED -> show(ReportScreen(this, RunLog.record(mission, CompiledPlan.of(mission, profile.draft.steps).strides)))
+            COMMITTED -> show(report(mission) ?: PlanScreen(this, mission))
             else -> show(BriefingScreen(this, mission))
         }
     }
+
+    /** Null if the saved plan is not one that could have been committed. */
+    private fun report(mission: Mission): Screen? = CompiledPlan.of(mission, profile.draft.steps)
+        ?.takeIf { it.issue == PlanIssue.NONE }
+        ?.let { ReportScreen(this, RunLog.record(mission, it.strides)) }
 
     fun startPlanning() {
         profile.line = PLANNING
