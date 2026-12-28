@@ -66,8 +66,9 @@ anything.
 
 ## Install
 
-You need Android 8.0 or later. The app asks for no permissions, never uses the network, and has no ads,
-accounts or tracking.
+You need Android 8.0 or later. The app asks for no permissions and has no ads, accounts or tracking. It never
+connects to the internet by itself: it does not even have the permission to. Only REPORT, on the title screen,
+opens a page in your browser, and only when you tap SEND.
 
 1. Download the APK from the [releases](https://github.com/gaab7564/noise-floor/releases).
 2. Check it, if you like: `sha256sum -c SHA256SUMS` in the folder with both files.
@@ -78,6 +79,25 @@ With [Obtainium](https://obtainium.imranr.dev/) you also get the updates: add
 
 From 2027 certified Android devices may ask for an extra step to install apps from developers who have not
 been verified: see [developer.android.com/developer-verification](https://developer.android.com/developer-verification).
+
+## Report a problem
+
+REPORT, on the title screen, prepares a bug report or a suggestion:
+
+1. Choose BUG or IMPROVEMENT and write your text.
+2. The game adds the version of the game, the version of Android, the model of the phone, the language, the
+   mission and its variant (which of its three sets of numbers you are playing). Nothing else. The screen shows
+   everything, in the words that will be sent.
+3. SEND opens this repository in your browser with the form already filled in. Nothing is published until you
+   submit it there.
+
+You need a GitHub account, and the report is public: leave out personal data. If you have no browser, or prefer
+another way, COPY TEXT puts the same words on the clipboard; paste them in a
+[new issue](https://github.com/gaab7564/noise-floor/issues/new/choose).
+
+The title of the report names the mission by number only. Please keep the story and the solutions out of titles.
+
+The label `accepted` marks the reports that will be worked on. Only the owner of the repository adds it.
 
 ## Spoilers
 
@@ -111,10 +131,10 @@ GitHub Actions does both at every push and keeps the unsigned APK for a while. R
 
 | Folder | Contents |
 |---|---|
-| `core` | rules, alarm logic, solver, missions, story, texts, saved games |
+| `core` | rules, alarm logic, solver, missions, story, texts, saved games, reports |
 | `ui` | software renderer, bitmap fonts, screens, input, synthesizer |
 | `tools` | command line programs: mission checks, pictures, sounds |
-| `android` | the shell: surface, touch, audio, files, vibration |
+| `android` | the shell: surface, touch, audio, files, vibration, text field, browser, clipboard |
 
 There is no engine. Every frame is drawn by the code into a picture less than 300 pixels high and enlarged by a
 whole factor; every sound is computed while it plays. `core` and `ui` use only Java classes that exist in
@@ -122,8 +142,8 @@ Android 8.
 
 ## Contribute
 
-Bug reports are welcome; please say which version you have and what you did just before. For a change, open
-an issue first, keep it small, and run `./gradlew test`.
+Bug reports are welcome: see [Report a problem](#report-a-problem). For a change, open an issue first, keep it
+small, and run `./gradlew test`.
 
 **To add a language**, copy `core/src/main/kotlin/.../core/text/English.kt`, translate the values, and add the
 new table to `Language` in `Texts.kt`. The tests check that no key or placeholder is missing, that the

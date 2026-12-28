@@ -1,5 +1,6 @@
 package io.github.gaab7564.noisefloor.tools
 
+import io.github.gaab7564.noisefloor.core.issue.Phone
 import io.github.gaab7564.noisefloor.core.save.Storage
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Platform
@@ -10,7 +11,7 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /** A machine without screen, loudspeaker or disk. */
-class FakePlatform(var saved: String? = null, var time: Long = 0L) : Platform {
+class FakePlatform(var saved: String? = null, var time: Long = 0L, model: String = "TEST-PHONE") : Platform {
     override val storage = object : Storage {
         override fun read(): String? = saved
 
@@ -24,6 +25,27 @@ class FakePlatform(var saved: String? = null, var time: Long = 0L) : Platform {
     override fun vibrate(pulse: Pulse) = Unit
 
     override fun leave() = Unit
+
+    override val phone = Phone("1.0.0", "16", model)
+
+    /** What the next text field will be filled with. */
+    var typing = ""
+
+    /** Every page opened in the browser. Without one there is no browser. */
+    val pages = ArrayList<String>()
+    var hasBrowser = true
+    var clipboard = ""
+
+    override fun editText(title: String, text: String, maxLength: Int, onDone: (String) -> Unit) = onDone(typing.take(maxLength))
+
+    override fun openBrowser(address: String): Boolean {
+        if (hasBrowser) pages += address
+        return hasBrowser
+    }
+
+    override fun copy(text: String) {
+        clipboard = text
+    }
 }
 
 /** Writes a picture enlarged by a whole factor, as the phone would show it. */

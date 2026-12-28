@@ -23,6 +23,7 @@ internal const val ENGLISH_TABLE = """
 title.new = NEW GAME
 title.continue = CONTINUE
 title.settings = SETTINGS
+title.report = REPORT
 title.tagline = stay below it
 title.overwrite = This erases the current game.
 title.overwrite.yes = START OVER
@@ -41,6 +42,22 @@ settings.textSpeed = Text speed
 settings.calm = Reduce visual effects
 settings.on = ON
 settings.off = OFF
+
+# The page that prepares a report for the developers
+issue.title = REPORT
+issue.bug = BUG
+issue.improvement = IMPROVEMENT
+issue.write = WRITE
+issue.copy = COPY TEXT
+issue.send = SEND
+issue.ask.bug = What went wrong?
+issue.ask.improvement = What would you improve?
+issue.empty.bug = Tap here and write what you did, what happened and what you expected.
+issue.empty.improvement = Tap here and write what you would change and why.
+issue.warning = SEND opens the internet browser on GitHub, where you need an account. The report will be public: do not write personal data.
+issue.cut = Your text was too long: only the part shown here will be sent.
+issue.copied = Text copied. Paste it on this page: {0}
+issue.noBrowser = No browser found. Tap COPY TEXT and paste it on this page: {0}
 
 menu.title = PAUSE
 menu.hint = HINT

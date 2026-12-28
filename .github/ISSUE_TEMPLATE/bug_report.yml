@@ -1,0 +1,24 @@
+# The app fills in these fields through the address of the page: see IssueReport.kt before changing an id.
+name: Bug report
+description: Something does not work
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public: please leave out personal data. Name the missions by number and keep the story and the solutions out of the title.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The app writes these lines by itself. Otherwise, please say which version of the game, which Android and which phone you have.
+    validations:
+      required: true

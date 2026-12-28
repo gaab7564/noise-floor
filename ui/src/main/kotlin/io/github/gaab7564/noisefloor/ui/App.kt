@@ -21,6 +21,7 @@ import io.github.gaab7564.noisefloor.ui.gfx.Palette
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import io.github.gaab7564.noisefloor.ui.screens.BriefingScreen
 import io.github.gaab7564.noisefloor.ui.screens.FinaleScreen
+import io.github.gaab7564.noisefloor.ui.screens.IssueDraft
 import io.github.gaab7564.noisefloor.ui.screens.PlanScreen
 import io.github.gaab7564.noisefloor.ui.screens.ReportScreen
 import io.github.gaab7564.noisefloor.ui.screens.StoryScreen
@@ -45,6 +46,9 @@ class App(val platform: Platform) {
     /** Seconds since the app was opened; drives the animations. */
     var clock = 0f
         private set
+
+    /** The report being written. It stays until the app is closed, so that nobody has to write it twice. */
+    val issue = IssueDraft()
 
     private val stack = ArrayList<Screen>()
 

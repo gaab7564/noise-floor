@@ -1,0 +1,22 @@
+# The app fills in these fields through the address of the page: see IssueReport.kt before changing an id.
+name: Improvement
+description: Something could be better
+title: "[Improvement] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public: please leave out personal data. Name the missions by number and keep the story and the solutions out of the title.
+  - type: textarea
+    id: description
+    attributes:
+      label: Your idea
+      description: What would you change, and what would be better for it?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The app writes these lines by itself. You can leave this field empty.

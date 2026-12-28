@@ -83,6 +83,9 @@ class Tour(
         robot.press("title.settings")
         look("settings")
         robot.press("common.back")
+        robot.press("title.report")
+        look("issue")
+        robot.press("common.back")
         robot.press("title.new")
     }
 

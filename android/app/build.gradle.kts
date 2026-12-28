@@ -14,8 +14,13 @@ android {
         applicationId = "io.github.gaab7564.noisefloor"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.0.1"
+    }
+
+    buildFeatures {
+        // For the version of the game, which the reports mention.
+        buildConfig = true
     }
 
     buildTypes {

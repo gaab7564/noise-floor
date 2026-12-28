@@ -46,6 +46,7 @@ class TitleScreen(app: App) : Screen(app) {
             if (app.profile.started) confirm(true) else app.newGame()
         })
         add(text("title.settings") to { app.open(SettingsScreen(app)) })
+        add(text("title.report") to { app.open(IssueScreen(app)) })
     }
 
     private fun confirmation(): List<Pair<String, () -> Unit>> = listOf(

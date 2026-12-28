@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The game asks for no permissions and never uses the network. -->
+<!-- The game asks for no permissions: without INTERNET it cannot connect, only ask the browser to open a page. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 

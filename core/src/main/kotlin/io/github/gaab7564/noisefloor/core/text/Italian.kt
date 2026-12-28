@@ -21,6 +21,7 @@ internal const val ITALIAN_TABLE = """
 title.new = NUOVA PARTITA
 title.continue = CONTINUA
 title.settings = IMPOSTAZIONI
+title.report = SEGNALA
 title.tagline = resta sotto
 title.overwrite = La partita in corso andrà persa.
 title.overwrite.yes = RICOMINCIA
@@ -39,6 +40,22 @@ settings.textSpeed = Velocità del testo
 settings.calm = Riduci gli effetti visivi
 settings.on = SÌ
 settings.off = NO
+
+# The page that prepares a report for the developers
+issue.title = SEGNALA
+issue.bug = ERRORE
+issue.improvement = MIGLIORAMENTO
+issue.write = SCRIVI
+issue.copy = COPIA TESTO
+issue.send = INVIA
+issue.ask.bug = Che cosa non va?
+issue.ask.improvement = Che cosa miglioreresti?
+issue.empty.bug = Tocca qui e scrivi che cosa hai fatto, che cosa è successo e che cosa ti aspettavi.
+issue.empty.improvement = Tocca qui e scrivi che cosa cambieresti e perché.
+issue.warning = INVIA apre internet nel browser, su GitHub, dove serve un account. La segnalazione sarà pubblica: non scrivere dati personali.
+issue.cut = Il testo era troppo lungo: sarà inviata solo la parte che vedi qui.
+issue.copied = Testo copiato. Incollalo in questa pagina: {0}
+issue.noBrowser = Non c'è nessun browser. Tocca COPIA TESTO e incollalo in questa pagina: {0}
 
 menu.title = PAUSA
 menu.hint = AIUTO
