@@ -13,6 +13,7 @@ import io.github.gaab7564.noisefloor.ui.Touch
 import io.github.gaab7564.noisefloor.ui.audio.Effect
 import io.github.gaab7564.noisefloor.ui.audio.Track
 import io.github.gaab7564.noisefloor.ui.gfx.Font
+import io.github.gaab7564.noisefloor.ui.gfx.Icons
 import io.github.gaab7564.noisefloor.ui.gfx.Palette
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import io.github.gaab7564.noisefloor.ui.paragraphs
@@ -56,7 +57,7 @@ class FinaleScreen(app: App) : Screen(app) {
 
     private val words get() = pieces[piece]
     private val isTyped get() = shown >= words.text.length
-    private val textWidth get() = subtitleRight - subtitleLeft - 2 * MARGIN - BUTTON - 24
+    private val textWidth get() = subtitleRight - subtitleLeft - 2 * MARGIN - BACK - BUTTON - 28
 
     // The box of the words, and where the camera leaves room for it.
     private val subtitleHeight get() = LINES * Font.STORY.height + 24
@@ -75,7 +76,10 @@ class FinaleScreen(app: App) : Screen(app) {
             buttons += Button(right - 130, view.height - TOUCH - 10, 130, TOUCH, text("menu.quit"), skin = Skins.TAPE) { app.finish() }
             return
         }
-        buttons += Button(right - BUTTON, view.height - TOUCH - 12, BUTTON, TOUCH, text("common.next"), skin = Skins.TAPE) { next() }
+        val y = view.height - TOUCH - 12
+        buttons += Button(right - BUTTON, y, BUTTON, TOUCH, text("common.next"), skin = Skins.TAPE) { next() }
+        buttons += Button(right - BUTTON - BACK - 4, y, BACK, TOUCH, "", Icons.LEFT, Skins.TAPE, isEnabled = { index > 0 || piece > 0 }) { previous() }
+        buttons += Button(view.rightFor(0, TOUCH + 12) - 8 - BUTTON, 8, BUTTON, TOUCH, text("menu.quit"), skin = Skins.TAPE) { app.title() }
         prepare()
     }
 
@@ -101,6 +105,15 @@ class FinaleScreen(app: App) : Screen(app) {
             index < lines.size - 1 -> say(index + 1, 0)
             part != Part.FLIGHT || elapsed >= FLIGHT_SECONDS -> advance()
         }
+    }
+
+    /** Only within the current part: the pictures go forward. */
+    private fun previous() {
+        if (piece > 0) piece-- else {
+            say(index - 1, 0)
+            piece = pieces.size - 1
+        }
+        shown = words.text.length.toFloat()
     }
 
     private fun say(line: Int, from: Int) {
@@ -168,8 +181,9 @@ class FinaleScreen(app: App) : Screen(app) {
         /** Rows for the numbers of the flight. */
         const val INSTRUMENTS = 100
 
-        /** Width of the button. */
+        /** Widths of the buttons. */
         const val BUTTON = 84
+        const val BACK = 40
 
         const val FLIGHT_SECONDS = 14f
         const val LIGHT_SECONDS = 9f

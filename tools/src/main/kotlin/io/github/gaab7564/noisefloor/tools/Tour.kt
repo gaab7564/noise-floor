@@ -166,7 +166,7 @@ class Tour(
 
     private fun finale() {
         shoot("finale", 3f)
-        while (!robot.has("menu.quit")) {
+        while (robot.has("common.next")) {
             robot.press("common.next")
             shoot("finale", 1f)
         }

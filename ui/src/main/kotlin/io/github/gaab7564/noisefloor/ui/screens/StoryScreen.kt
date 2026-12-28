@@ -14,6 +14,7 @@ import io.github.gaab7564.noisefloor.ui.Touch
 import io.github.gaab7564.noisefloor.ui.audio.Effect
 import io.github.gaab7564.noisefloor.ui.audio.Track
 import io.github.gaab7564.noisefloor.ui.gfx.Font
+import io.github.gaab7564.noisefloor.ui.gfx.Icons
 import io.github.gaab7564.noisefloor.ui.gfx.Palette
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import io.github.gaab7564.noisefloor.ui.paragraphs
@@ -48,14 +49,18 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
         app.music(Track.STORY)
         painter = ShotPainter(tapeWidth, view.height)
         val x = tapeWidth + 6
-        val bottom = view.height - 8
-        val width = view.rightFor(bottom - 2 * TOUCH - 6, 2 * TOUCH + 6) - x - 6
-        buttons += Button(x, bottom - TOUCH, width, TOUCH, text("common.next"), skin = Skins.MAIN) { next() }
+        val last = view.height - 8 - TOUCH
+        val middle = last - TOUCH - 6
+        val first = middle - TOUCH - 6
+        val width = view.rightFor(first, view.height - first) - x - 6
+        buttons += Button(x, last, BACK, TOUCH, "", Icons.LEFT, Skins.TAPE, isEnabled = { index > 0 || piece > 0 }) { previous() }
+        buttons += Button(x + BACK + 4, last, width - BACK - 4, TOUCH, text("common.next"), skin = Skins.MAIN) { next() }
         val half = (width - 4) / 2
-        buttons += Button(x, bottom - 2 * TOUCH - 6, half, TOUCH, text("story.log"), skin = Skins.TAPE) {
+        buttons += Button(x, middle, half, TOUCH, text("story.log"), skin = Skins.TAPE) {
             app.open(TranscriptPanel(app, lines.subList(0, index + 1)))
         }
-        buttons += Button(x + half + 4, bottom - 2 * TOUCH - 6, width - half - 4, TOUCH, text("story.skip"), skin = Skins.TAPE) { skip() }
+        buttons += Button(x + half + 4, middle, width - half - 4, TOUCH, text("story.skip"), skin = Skins.TAPE) { skip() }
+        buttons += Button(x, first, width, TOUCH, text("menu.quit"), skin = Skins.TAPE) { app.title() }
         prepare()
     }
 
@@ -99,6 +104,16 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
             question != null && isAsking(question) -> ask(question)
             else -> advance()
         }
+    }
+
+    /** What was said before, already complete. Answers given in the meantime are not forgotten. */
+    private fun previous() {
+        if (piece > 0) piece-- else {
+            index--
+            show()
+            piece = pieces.size - 1
+        }
+        shown = words.text.length.toFloat()
     }
 
     /** A number that was wrong is asked again by the line that says so. */
@@ -216,6 +231,9 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     companion object {
         private const val MARGIN = 18
         private const val LINES = 3
+
+        /** Width of the button that goes back by one line. */
+        private const val BACK = 40
 
         /** Rows for the date, the place and the counter. */
         private const val LABEL = 90
