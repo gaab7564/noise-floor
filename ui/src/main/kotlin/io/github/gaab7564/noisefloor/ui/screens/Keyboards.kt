@@ -6,4 +6,5 @@ import io.github.gaab7564.noisefloor.core.text.Language
 internal fun lettersOf(language: Language): List<String> = when (language) {
     Language.ENGLISH -> listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     Language.ITALIAN -> listOf("qwertyuiopè", "asdfghjklòà", "zxcvbnmùìé")
+    Language.SWEDISH -> listOf("qwertyuiopå", "asdfghjklöä", "zxcvbnmé")
 }

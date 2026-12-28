@@ -44,7 +44,7 @@ settings.calm = Reduce visual effects
 settings.on = ON
 settings.off = OFF
 
-# The page that prepares a report for the developers
+# Going back to a mission
 progress.title = STORY PROGRESS
 progress.choose = Choose where to start again.
 progress.ask = Start mission {0} again? The plan you are working on will be lost. The missions of this list stay open.
@@ -53,6 +53,8 @@ progress.mission = ONLY THE MISSION
 progress.delete = DELETE EVERYTHING
 progress.delete.ask = Delete the whole story? Missions, plans, notes and answers will be lost for good. The settings stay.
 progress.delete.yes = DELETE
+
+# The page that prepares a report for the developers
 issue.title = REPORT
 issue.bug = BUG
 issue.improvement = IMPROVEMENT
@@ -71,11 +73,17 @@ issue.write = WRITE
 issue.copy = COPY TEXT
 issue.restore = RESTORE
 issue.send = SEND
+issue.translate = TRANSLATE
+issue.original = ORIGINAL
 issue.ask.bug = What went wrong?
 issue.ask.improvement = What would you improve?
 issue.empty.bug = Tap here and write what you did, what happened and what you expected.
 issue.empty.improvement = Tap here and write what you would change and why.
 issue.warning = SEND opens the internet browser on GitHub, where you need an account and can add pictures. The report will be public: do not write personal data.
+issue.advice = Reports should be in English: TRANSLATE does it here, without internet.
+issue.translating = Translating into English on this phone: {0} %
+issue.translated = Translated on this phone, without internet. Read it again before you send it, because it can be wrong. ORIGINAL brings your words back.
+issue.untranslated = The translation did not work. You can send the text as it is.
 issue.sent = Finish the report in the browser: there you can also add pictures. Here the page is empty again: RESTORE brings the last text back.
 issue.cut = Your text was too long: only the part shown here will be sent.
 issue.copied = Text copied. Paste it on this page: {0}

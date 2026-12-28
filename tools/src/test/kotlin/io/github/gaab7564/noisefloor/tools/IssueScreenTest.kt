@@ -101,6 +101,64 @@ class IssueScreenTest {
         assertFalse("Text" in platform.saved.orEmpty())
     }
 
+    /** Lets the game run until the translation is on the screen. */
+    private fun waitForTranslation(app: App) {
+        val limit = System.nanoTime() + 60_000_000_000L
+        while (app.issue.translation != null && System.nanoTime() < limit) {
+            app.play(0.1f)
+            Thread.sleep(5)
+        }
+        assertEquals(null, app.issue.translation)
+        assertTrue(app.texts["issue.translated"].take(20) in textOf(app))
+    }
+
+    @Test
+    fun `a report can be written in another language and sent in English`() {
+        val texts = mapOf(Language.ITALIAN to "La musica è troppo alta.", Language.SWEDISH to "Musiken är för hög.")
+        robot.press("title.report")
+        assertFalse(robot.has("issue.translate"))
+        app.back()
+        for ((language, text) in texts) {
+            app.changeLanguage(language)
+            robot.press("title.report")
+            assertFalse(isEnabled("issue.translate"))
+            robot.press("issue.write")
+            robot.writeText(text)
+            robot.press("common.done")
+            robot.press("issue.translate")
+            // In the meantime the text can only wait.
+            assertTrue(robot.has("common.cancel") && !isEnabled("issue.send") && !isEnabled("issue.write"))
+            waitForTranslation(app)
+            assertTrue("The music is too loud." in words(), words())
+            robot.press("issue.original")
+            assertTrue(text in words())
+            robot.press("issue.translate")
+            // The page can be left without losing anything.
+            app.back()
+            app.play(1f)
+            robot.press("title.report")
+            waitForTranslation(app)
+            robot.press("issue.topic")
+            robot.press("issue.topic.sound")
+            robot.press("issue.send")
+            assertTrue("title=%5BBug%5D%20Sound&description=The%20music%20is%20too%20loud.&details=" in platform.pages.last())
+            app.back()
+        }
+        assertEquals(2, platform.pages.size)
+    }
+
+    @Test
+    fun `a translation can be cancelled`() {
+        app.changeLanguage(Language.ITALIAN)
+        app.issue.text = "La musica è troppo alta. ".repeat(39).trim()
+        val text = app.issue.text
+        robot.press("title.report")
+        robot.press("issue.translate")
+        robot.press("common.cancel")
+        assertEquals(text, app.issue.text)
+        assertTrue(isEnabled("issue.translate") && isEnabled("issue.send"))
+    }
+
     @Test
     fun `everything fits in every language and on every screen`() {
         val inspector = Inspector()
@@ -120,6 +178,16 @@ class IssueScreenTest {
             fun look(name: String) = inspector.inspect("${language.code} ${viewport.width} $name", app)
             look("title")
             robot.press("title.report")
+            if (robot.has("issue.translate") && isPlaying) {
+                app.issue.text = "OK"
+                app.top.rebuild()
+                look("original")
+                robot.press("issue.translate")
+                look("translating")
+                waitForTranslation(app)
+                look("translated")
+                app.issue.original = null
+            }
             for (kind in listOf("issue.bug", "issue.improvement")) for ((index, text) in typed.withIndex()) {
                 robot.press(kind)
                 app.issue.text = text

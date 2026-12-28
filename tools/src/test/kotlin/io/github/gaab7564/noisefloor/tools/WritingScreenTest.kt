@@ -45,7 +45,7 @@ class WritingScreenTest {
 
     @Test
     fun `every language can write its own letters`() {
-        val letters = mapOf(Language.ENGLISH to "", Language.ITALIAN to "àèéìòù")
+        val letters = mapOf(Language.ENGLISH to "", Language.ITALIAN to "àèéìòù", Language.SWEDISH to "åäöé")
         for (language in Language.entries) {
             app.changeLanguage(language)
             open()

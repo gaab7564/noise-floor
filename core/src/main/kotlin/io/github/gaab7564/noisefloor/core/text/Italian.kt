@@ -2,8 +2,8 @@
 //
 // NOISE FLOOR - Italian texts.
 //
-// This is the only file of the project that is not in English. It has the same keys and the same
-// placeholders as English.kt, where the format is described.
+// Like Swedish.kt, this file is not in English. It has the same keys and the same placeholders as
+// English.kt, where the format is described.
 //
 // Conventions
 //   - The text is rewritten, not translated word for word.
@@ -42,7 +42,7 @@ settings.calm = Riduci gli effetti visivi
 settings.on = SÌ
 settings.off = NO
 
-# The page that prepares a report for the developers
+# Going back to a mission
 progress.title = PROGRESSI STORIA
 progress.choose = Scegli da dove ripartire.
 progress.ask = Vuoi ripartire dalla missione {0}? Il piano su cui stai lavorando andrà perso. Le missioni di questo elenco restano aperte.
@@ -51,6 +51,8 @@ progress.mission = SOLO LA MISSIONE
 progress.delete = CANCELLA TUTTO
 progress.delete.ask = Vuoi cancellare tutta la storia? Missioni, piani, note e risposte andranno persi per sempre. Le impostazioni restano.
 progress.delete.yes = CANCELLA
+
+# The page that prepares a report for the developers
 issue.title = SEGNALA
 issue.bug = ERRORE
 issue.improvement = MIGLIORAMENTO
@@ -69,11 +71,17 @@ issue.write = SCRIVI
 issue.copy = COPIA TESTO
 issue.restore = RIPRENDI
 issue.send = INVIA
+issue.translate = TRADUCI
+issue.original = ORIGINALE
 issue.ask.bug = Che cosa non va?
 issue.ask.improvement = Che cosa miglioreresti?
 issue.empty.bug = Tocca qui e scrivi che cosa hai fatto, che cosa è successo e che cosa ti aspettavi.
 issue.empty.improvement = Tocca qui e scrivi che cosa cambieresti e perché.
 issue.warning = INVIA apre internet nel browser, su GitHub, dove serve un account e si possono aggiungere immagini. La segnalazione sarà pubblica: non scrivere dati personali.
+issue.advice = Le segnalazioni vanno scritte in inglese: TRADUCI ci pensa qui, senza internet.
+issue.translating = Traduzione in inglese su questo telefono: {0} %
+issue.translated = Tradotto su questo telefono, senza internet. Rileggi prima di inviare, perché può contenere errori. ORIGINALE riporta le tue parole.
+issue.untranslated = La traduzione non è riuscita. Puoi inviare il testo così com'è.
 issue.sent = Completa la segnalazione nel browser: lì puoi anche aggiungere immagini. Qui la pagina è di nuovo vuota: RIPRENDI riporta l'ultimo testo.
 issue.cut = Il testo era troppo lungo: sarà inviata solo la parte che vedi qui.
 issue.copied = Testo copiato. Incollalo in questa pagina: {0}

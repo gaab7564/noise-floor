@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks that an APK is aligned, asks for no permissions and is smaller than 10 MB.
+# Checks that an APK is aligned, asks for no permissions and is smaller than 45 MB.
 # Usage: check-apk.sh <file.apk>
 set -euo pipefail
 
@@ -18,7 +18,7 @@ echo "no permissions"
 
 size=$(stat -c %s "$apk")
 echo "$size bytes"
-if [ "$size" -ge 10000000 ]; then
+if [ "$size" -ge 45000000 ]; then
     echo "the app is too large" >&2
     exit 1
 fi

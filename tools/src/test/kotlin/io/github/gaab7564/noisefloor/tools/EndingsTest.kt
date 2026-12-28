@@ -35,7 +35,7 @@ class EndingsTest {
 
     @Test
     fun `the game can be finished with mixed answers`() {
-        assertEquals(Memory.DAYLIGHT, play(Language.ITALIAN, Answers(song = 1, end = 1)))
+        assertEquals(Memory.DAYLIGHT, play(Language.SWEDISH, Answers(song = 1, end = 1)))
     }
 
     @Test

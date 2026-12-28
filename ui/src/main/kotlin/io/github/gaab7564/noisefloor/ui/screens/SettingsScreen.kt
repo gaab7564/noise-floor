@@ -29,7 +29,7 @@ class SettingsScreen(app: App) : Screen(app) {
 
         rows += Row(text("settings.language"), rowY(0), null)
         Language.entries.forEachIndexed { index, language ->
-            val x = right(rowY(0)) - 2 * 90 - 4 + index * 94
+            val x = right(rowY(0)) + 4 - (Language.entries.size - index) * 94
             buttons += Button(x, rowY(0), 90, TOUCH, language.label, skin = Skins.TAPE, isSelected = { settings.language == language }) {
                 app.changeLanguage(language)
             }

@@ -74,3 +74,5 @@ abstract class ScreensCheck(private val language: Language) {
 class EnglishScreensTest : ScreensCheck(Language.ENGLISH)
 
 class ItalianScreensTest : ScreensCheck(Language.ITALIAN)
+
+class SwedishScreensTest : ScreensCheck(Language.SWEDISH)

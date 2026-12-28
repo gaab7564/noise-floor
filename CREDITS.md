@@ -12,6 +12,18 @@ maintained by [Markus Kuhn](https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html). The
 
 > Public domain font. Share and enjoy.
 
+## Translation models
+
+The files in `core/src/main/resources/translate` are the "tiny" models of
+[Firefox Translations](https://github.com/mozilla/translations) from Italian and Swedish into English, made by
+Mozilla and the partners of the [Bergamot](https://browser.mt) and [HPLT](https://hplt-project.org) projects.
+They are the files that Firefox downloads, unchanged, and they are under the
+[Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/). What they were made with is in
+[mozilla/translations](https://github.com/mozilla/translations) and
+[mozilla/firefox-translations-models](https://github.com/mozilla/firefox-translations-models).
+
+Only these data come from Mozilla: the code that reads and runs them was written for this game.
+
 ## Libraries
 
 The app contains only the [Kotlin](https://kotlinlang.org) standard library (Apache License 2.0). There is no

@@ -28,9 +28,9 @@ class KeyboardPanel(
     override val isPanel get() = true
 
     override fun layout() {
-        val key = (view.safeWidth / 11).coerceAtMost(48)
+        val key = (view.safeWidth / COLUMNS).coerceAtMost(48)
         val top = view.height - 4 * (TOUCH + 2) - 6
-        ROWS.forEachIndexed { row, letters ->
+        rows().forEachIndexed { row, letters ->
             val left = view.safeLeft + (view.safeWidth - letters.length * key) / 2
             letters.forEachIndexed { column, letter ->
                 val label = if (letter == ' ') text("keyboard.space") else letter.toString()
@@ -52,6 +52,12 @@ class KeyboardPanel(
         }
     }
 
+    /** The last row has room for one accented letter only. */
+    private fun rows(): List<String> {
+        val (first, second, third) = lettersOf(app.texts.language).map { it.uppercase() }
+        return listOf("1234567890-", first, second, third.take(COLUMNS - 3) + " .,")
+    }
+
     override fun paint(raster: Raster) {
         val top = view.height - 4 * (TOUCH + 2) - 6 - TOUCH - 30
         raster.shadeRect(0, 0, raster.width, top, Palette.INK, 150)
@@ -65,6 +71,6 @@ class KeyboardPanel(
     }
 
     private companion object {
-        val ROWS = listOf("1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM .,")
+        const val COLUMNS = 11
     }
 }

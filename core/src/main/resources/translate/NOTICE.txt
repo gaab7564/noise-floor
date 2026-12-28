@@ -1,0 +1,9 @@
+The files of this folder are the "tiny" models of Firefox Translations, made by Mozilla and the partners of
+the Bergamot and HPLT projects:
+
+  it.bin, it.spm   Italian to English
+  sv.bin, sv.spm   Swedish to English
+
+They have not been changed. They are subject to the terms of the Mozilla Public License, v. 2.0, a copy of
+which is at https://mozilla.org/MPL/2.0/. The same files and what they were made with are at
+https://github.com/mozilla/translations and https://github.com/mozilla/firefox-translations-models.

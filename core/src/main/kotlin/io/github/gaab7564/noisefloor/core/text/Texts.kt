@@ -8,6 +8,7 @@ import java.math.RoundingMode
 enum class Language(val code: String, val label: String, val decimalSeparator: Char, internal val source: String) {
     ENGLISH("en", "English", '.', ENGLISH_TABLE),
     ITALIAN("it", "Italiano", ',', ITALIAN_TABLE),
+    SWEDISH("sv", "Svenska", ',', SWEDISH_TABLE),
 }
 
 /**

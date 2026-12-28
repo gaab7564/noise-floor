@@ -3,6 +3,7 @@ package io.github.gaab7564.noisefloor.ui.screens
 import io.github.gaab7564.noisefloor.core.issue.IssueKind
 import io.github.gaab7564.noisefloor.core.issue.IssueReport
 import io.github.gaab7564.noisefloor.core.issue.IssueTopic
+import io.github.gaab7564.noisefloor.core.translate.Translator
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Button
 import io.github.gaab7564.noisefloor.ui.Paragraph
@@ -25,6 +26,11 @@ class IssueDraft {
     /** Null until the player says what the report is about. */
     var topic: IssueTopic? = null
 
+    /** The words of the player, if [text] is their translation. */
+    var original: String? = null
+
+    var translation: Translation? = null
+
     private var sentText = ""
     private var sentTopic: IssueTopic? = null
 
@@ -36,6 +42,7 @@ class IssueDraft {
         sentTopic = topic
         text = ""
         topic = null
+        original = null
     }
 
     fun restore() {
@@ -61,6 +68,7 @@ class IssueScreen(app: App) : Screen(app) {
 
     private var message = ""
     private var messageFor = 0f
+    private var shownPercent = 0
     private var touchedX = 0
     private var touchedY = 0
 
@@ -77,7 +85,7 @@ class IssueScreen(app: App) : Screen(app) {
         words = Paragraph(report.text.ifEmpty { text("issue.empty.$kind") }, Font.SMALL, fieldWidth - 2 * PADDING)
         heading = Paragraph(report.title, Font.SMALL, DETAILS)
         details = Paragraph(report.details, Font.SMALL, DETAILS)
-        advice = Paragraph(message.ifEmpty { text(if (report.isCut) "issue.cut" else "issue.warning") }, Font.SMALL, right - left)
+        advice = Paragraph(advice(), Font.SMALL, right - left)
         scroll.resize(content = maxOf(words.height, heading.height + details.height) + 2 * PADDING, window = bodyHeight)
 
         IssueKind.entries.forEachIndexed { index, option ->
@@ -92,15 +100,76 @@ class IssueScreen(app: App) : Screen(app) {
         val kinds = right - IssueKind.entries.size * (KIND + 4)
         buttons += Button(kinds - TOPIC, 4, TOPIC, TOUCH, text("issue.topic"), skin = Skins.TAPE) { chooseTopic {} }
 
-        val width = (right - left + 4) / 4 - 4
-        fun action(index: Int, key: String, skin: Skin, needsText: Boolean = false, action: () -> Unit) {
-            val x = left + index * (width + 4)
-            buttons += Button(x, buttonsY, width, TOUCH, text(key), skin = skin, isEnabled = { !needsText || report.text.isNotEmpty() }, action = action)
+        layoutActions()
+    }
+
+    private fun layoutActions() {
+        val isTranslating = draft.translation != null
+        val hasText = report.text.isNotEmpty() && !isTranslating
+        val actions = ArrayList<Button>()
+        val canTranslate = Translator.isFor(app.texts.language)
+        val width = (right - left + 4) / (if (canTranslate) 5 else 4) - 4
+        fun action(key: String, skin: Skin = Skins.TAPE, isEnabled: Boolean = hasText, action: () -> Unit) {
+            actions += Button(left + actions.size * (width + 4), buttonsY, width, TOUCH, text(key), skin = skin, isEnabled = { isEnabled }, action = action)
         }
-        action(0, "common.back", Skins.TAPE) { app.close() }
-        action(1, "issue.write", if (report.text.isEmpty()) Skins.MAIN else Skins.TAPE, action = ::write)
-        if (draft.canRestore) action(2, "issue.restore", Skins.TAPE, action = ::restore) else action(2, "issue.copy", Skins.TAPE, needsText = true, action = ::copy)
-        action(3, "issue.send", Skins.MAIN, needsText = true, action = ::send)
+        action("common.back", isEnabled = true) { app.close() }
+        action("issue.write", if (report.text.isEmpty()) Skins.MAIN else Skins.TAPE, isEnabled = !isTranslating, action = ::write)
+        if (canTranslate) when {
+            isTranslating -> action("common.cancel", isEnabled = true, action = ::stopTranslation)
+            draft.original != null -> action("issue.original", action = ::bringOriginalBack)
+            else -> action("issue.translate", action = ::translate)
+        }
+        if (draft.canRestore) action("issue.restore", isEnabled = true, action = ::restore) else action("issue.copy", action = ::copy)
+        action("issue.send", Skins.MAIN, action = ::send)
+        buttons += actions
+    }
+
+    /** One message at a time; the most important when there is none. */
+    private fun advice(): String {
+        val warning = text("issue.warning")
+        return when {
+            draft.translation != null -> app.texts.format("issue.translating", shownPercent)
+            message.isNotEmpty() -> message
+            report.isCut -> text("issue.cut")
+            report.text.isEmpty() || draft.original != null || !Translator.isFor(app.texts.language) -> warning
+            else -> "$warning ${text("issue.advice")}"
+        }
+    }
+
+    private fun translate() {
+        shownPercent = 0
+        draft.translation = Translation(app.texts.language, report.text)
+        rebuild()
+    }
+
+    private fun stopTranslation() {
+        draft.translation?.stop()
+        draft.translation = null
+        rebuild()
+    }
+
+    private fun bringOriginalBack() {
+        draft.text = draft.original.orEmpty()
+        draft.original = null
+        scroll.toStart()
+        say("")
+    }
+
+    /** The translation goes on even if the player leaves the page for a moment. */
+    private fun follow(translation: Translation) {
+        if (translation.isOver) {
+            draft.translation = null
+            val result = translation.result
+            if (result != null) {
+                draft.original = draft.text
+                draft.text = result
+            }
+            scroll.toStart()
+            say(text(if (result != null) "issue.translated" else "issue.untranslated"))
+        } else if (translation.percent != shownPercent) {
+            shownPercent = translation.percent
+            rebuild()
+        }
     }
 
     private fun write() {
@@ -108,6 +177,7 @@ class IssueScreen(app: App) : Screen(app) {
         app.open(
             WritingScreen(app, question, report.text, IssueReport.MAX_LENGTH, IssueReport::fits) { typed ->
                 draft.text = typed.trim()
+                if (draft.text.isEmpty()) draft.original = null
                 scroll.toStart()
                 say("")
             },
@@ -153,6 +223,7 @@ class IssueScreen(app: App) : Screen(app) {
     }
 
     override fun update(seconds: Float) {
+        draft.translation?.let(::follow)
         if (message.isEmpty()) return
         messageFor -= seconds
         if (messageFor <= 0f) say("")
@@ -166,7 +237,7 @@ class IssueScreen(app: App) : Screen(app) {
         }
         scroll.touch(kind, y)
         val isTap = abs(x - touchedX) <= TAP_SLOP && abs(y - touchedY) <= TAP_SLOP
-        if (kind == Touch.UP && isTap && x in left until left + fieldWidth && y in TOP until TOP + bodyHeight) write()
+        if (kind == Touch.UP && isTap && draft.translation == null && x in left until left + fieldWidth && y in TOP until TOP + bodyHeight) write()
     }
 
     override fun paint(raster: Raster) {
@@ -184,7 +255,7 @@ class IssueScreen(app: App) : Screen(app) {
         raster.frame(left, TOP, fieldWidth, bodyHeight, Palette.DUSK)
         scroll.drawBar(raster, right + 5, TOP, bodyHeight)
 
-        advice.draw(raster, left, adviceY, if (message.isEmpty()) Palette.MIST else Palette.SODIUM)
+        advice.draw(raster, left, adviceY, if (message.isEmpty() && draft.translation == null) Palette.MIST else Palette.SODIUM)
     }
 
     private companion object {
