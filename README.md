@@ -59,9 +59,18 @@ with the fastest one and with the one that uses the least energy.
 
 ![Execution screen](docs/images/run.png)
 
+## Your progress
+
+The game saves by itself, and CONTINUE goes back to where you were, even in the middle of a plan. During a
+conversation you can go back to what was said before, or leave for the title and return later.
+
+STORY PROGRESS, in the settings, lists the missions you have reached. Choose one to play it again, with or
+without the conversation before it: the others stay open. From there you can also delete the whole story. The
+settings are kept.
+
 ## Languages
 
-English and Italian. The game starts in English; change it in the settings at any time without losing
+English, Italian and Swedish. The game starts in English; change it in the settings at any time without losing
 anything.
 
 ## Install
@@ -70,7 +79,8 @@ You need Android 8.0 or later. The app asks for no permissions and has no ads, a
 connects to the internet by itself: it does not even have the permission to. Only REPORT, on the title screen,
 opens a page in your browser, and only when you tap SEND.
 
-1. Download the APK from the [releases](https://github.com/gaab7564/noise-floor/releases).
+1. Download the APK from the [releases](https://github.com/gaab7564/noise-floor/releases). Nearly all of its
+   size is the offline translator for the reports: the game itself is less than half a megabyte.
 2. Check it, if you like: `sha256sum -c SHA256SUMS` in the folder with both files.
 3. Open it and allow your browser or file manager to install apps when Android asks.
 
@@ -84,20 +94,37 @@ been verified: see [developer.android.com/developer-verification](https://develo
 
 REPORT, on the title screen, prepares a bug report or a suggestion:
 
-1. Choose BUG or IMPROVEMENT and write your text.
-2. The game adds the version of the game, the version of Android, the model of the phone, the language, the
+1. Choose BUG or IMPROVEMENT, tap TOPIC to say what it is about, and write your text on the keyboard of the game.
+2. Reports are in English. If you play in Italian or Swedish, write in that language and tap TRANSLATE: the
+   translation is made on the phone, without internet. Read it before you send it, because it can be wrong.
+   ORIGINAL brings your words back.
+3. The game adds the version of the game, the version of Android, the model of the phone, the language, the
    mission and its variant (which of its three sets of numbers you are playing). Nothing else. The screen shows
    everything, in the words that will be sent.
-3. SEND opens this repository in your browser with the form already filled in. Nothing is published until you
-   submit it there.
+4. SEND opens this repository in your browser with the form already filled in. Nothing is published until you
+   submit it there. This is also the place to add pictures: a link cannot carry them, so the game cannot do it
+   for you.
+5. The page in the game is then empty and ready for the next report. If something went wrong in the browser,
+   RESTORE brings the last text back.
+
+![Report page](docs/images/report.png)
 
 You need a GitHub account, and the report is public: leave out personal data. If you have no browser, or prefer
 another way, COPY TEXT puts the same words on the clipboard; paste them in a
 [new issue](https://github.com/gaab7564/noise-floor/issues/new/choose).
 
-The title of the report names the mission by number only. Please keep the story and the solutions out of titles.
+The title of the report is its topic, and missions are named by number only. Please keep the story and the
+solutions out of titles.
 
-The label `accepted` marks the reports that will be worked on. Only the owner of the repository adds it.
+### What happens to a report
+
+Only the owner of the repository decides, and there are three possible answers:
+
+- **Accepted**: it gets the label `accepted` and will be worked on. It is closed as completed when the version
+  that contains it is out. The [changelog](CHANGELOG.md) has its number.
+- **Postponed**: a report without `accepted` when a version comes out stays open, gets the label `postponed`
+  and waits for the next one.
+- **Rejected**: it is closed as not planned, and deleted when the next version comes out.
 
 ## Spoilers
 
@@ -131,14 +158,18 @@ GitHub Actions does both at every push and keeps the unsigned APK for a while. R
 
 | Folder | Contents |
 |---|---|
-| `core` | rules, alarm logic, solver, missions, story, texts, saved games, reports |
+| `core` | rules, alarm logic, solver, missions, story, texts, saved games, reports, translator |
 | `ui` | software renderer, bitmap fonts, screens, input, synthesizer |
 | `tools` | command line programs: mission checks, pictures, sounds |
-| `android` | the shell: surface, touch, audio, files, vibration, text field, browser, clipboard |
+| `android` | the shell: surface, touch, audio, files, vibration, browser, clipboard |
 
 There is no engine. Every frame is drawn by the code into a picture less than 300 pixels high and enlarged by a
 whole factor; every sound is computed while it plays. `core` and `ui` use only Java classes that exist in
 Android 8.
+
+The translator is written from scratch too: a little more than five hundred lines in `core/src/main/kotlin/.../core/translate`
+that run the small neural networks of Firefox Translations. Only the networks themselves, in
+`core/src/main/resources/translate`, come from Mozilla.
 
 ## Contribute
 
@@ -146,9 +177,11 @@ Bug reports are welcome: see [Report a problem](#report-a-problem). For a change
 small, and run `./gradlew test`.
 
 **To add a language**, copy `core/src/main/kotlin/.../core/text/English.kt`, translate the values, and add the
-new table to `Language` in `Texts.kt`. The tests check that no key or placeholder is missing, that the
-fonts have every character and that every text fits on the screen.
+new table to `Language` in `Texts.kt` and its letters to `Keyboards.kt`. The tests check that no key or
+placeholder is missing, that the fonts have every character and that every text fits on the screen. A model for
+the translator is optional.
 
 ## Licence
 
-[MIT](LICENSE) for code, art, music and texts. The fonts are in the public domain. See [CREDITS.md](CREDITS.md).
+[MIT](LICENSE) for code, art, music and texts. The fonts are in the public domain, and the models of the
+translator are under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/). See [CREDITS.md](CREDITS.md).
