@@ -39,17 +39,20 @@ class RunScreen(app: App, private val log: RunLog) : Screen(app) {
     private var tension = 0f
     private var endedFor = -1f
     private val clockText = StringBuilder()
+    private var scopesRight = 0
+    private var readoutRight = 0
 
     private val tapeWidth get() = view.tapeWidth
     private val panelLeft get() = tapeWidth + 1
-    private val panelRight get() = view.width - view.safeRight
     private val hasEnded get() = endedFor >= 0f
 
     override fun layout() {
         app.music(Track.RUN)
         stage = Stage(log.mission, tapeWidth, view.height)
         val y = view.height - TOUCH - 2
-        val width = panelRight - panelLeft
+        scopesRight = view.rightFor(0, y - 2 - READOUT)
+        readoutRight = view.rightFor(y - 2 - READOUT, READOUT)
+        val width = view.rightFor(y, TOUCH) - panelLeft
         if (hasEnded) {
             buttons += Button(panelLeft, y, width, TOUCH, text("common.next"), skin = Skins.MAIN) { app.show(ReportScreen(app, log)) }
             return
@@ -120,7 +123,7 @@ class RunScreen(app: App, private val log: RunLog) : Screen(app) {
         raster.fullWindow()
         Tape.wear(raster, 0, 0, tapeWidth, view.height, app.clock, calm)
 
-        val x = view.safeLeft + 10
+        val x = view.leftFor(8, Font.SMALL.height) + 10
         Font.SMALL.draw(raster, if (hasEnded) "■" else if (zoom > 0.5f) "½" else "▶", x, 8, Palette.CREAM)
         clockText.setLength(0)
         StoryScreen.appendClock(clockText, now)
@@ -141,9 +144,9 @@ class RunScreen(app: App, private val log: RunLog) : Screen(app) {
 
     private fun paintPanel(raster: Raster) {
         val x = panelLeft
-        val width = panelRight - x
         val bottom = view.height - TOUCH - 4
         val scopesBottom = bottom - READOUT
+        val width = scopesRight - x
 
         // The channel in focus takes most of the room while the others shrink.
         val total = scopes.size + 2 * zoom
@@ -157,7 +160,7 @@ class RunScreen(app: App, private val log: RunLog) : Screen(app) {
             )
             top += height
         }
-        paintReadout(raster, x, scopesBottom, width)
+        paintReadout(raster, x, scopesBottom, readoutRight - x)
     }
 
     private fun paintReadout(raster: Raster, x: Int, y: Int, width: Int) {

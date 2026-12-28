@@ -17,21 +17,27 @@ abstract class ScreensCheck(private val language: Language) {
     }
 
     @Test
-    fun `everything fits on a long phone with a hole on the left`() = visitAll(Viewport.of(3040, 1440, cutoutLeft = 150))
+    fun `everything fits on a long phone with a hole on the left`() = visitAll(Screens.HOLE_LEFT)
 
     @Test
-    fun `everything fits on a long phone with a hole on the right`() = visitAll(Viewport.of(2340, 1080, cutoutRight = 120))
+    fun `everything fits on a long phone with a hole on the right`() = visitAll(Screens.HOLE_RIGHT)
 
     @Test
-    fun `everything fits on the smallest screen`() = visitAll(Viewport.of(1280, 720))
+    fun `everything fits next to a hole in the middle`() = visitAll(Screens.HOLE_IN_THE_MIDDLE)
 
     @Test
-    fun `everything fits on a tablet`() = visitAll(Viewport.of(2560, 1600))
+    fun `everything fits next to a notch`() = visitAll(Screens.NOTCH_RIGHT)
+
+    @Test
+    fun `everything fits on the smallest screen`() = visitAll(Screens.SMALLEST)
+
+    @Test
+    fun `everything fits on a tablet`() = visitAll(Screens.TABLET)
 
     /** The longest callsign, on the smallest screen and next to a camera hole. */
     @Test
     fun `every spoken line stays in its box`() {
-        for (viewport in listOf(Viewport.of(1280, 720), Viewport.of(3040, 1440, cutoutLeft = 150))) {
+        for (viewport in listOf(Screens.SMALLEST, Screens.HOLE_IN_THE_MIDDLE)) {
             val app = App(FakePlatform())
             app.resize(viewport)
             app.changeLanguage(language)

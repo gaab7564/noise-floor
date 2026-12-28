@@ -36,6 +36,8 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     private var piece = 0
     private lateinit var place: Paragraph
     private var speakerName = ""
+    private var subtitleTop = 0
+    private var subtitleLeft = 0
 
     private val line: Line get() = lines[index]
     private val tapeWidth get() = view.tapeWidth
@@ -46,8 +48,8 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
         app.music(Track.STORY)
         painter = ShotPainter(tapeWidth, view.height)
         val x = tapeWidth + 6
-        val width = view.width - view.safeRight - x - 6
         val bottom = view.height - 8
+        val width = view.rightFor(bottom - 2 * TOUCH - 6, 2 * TOUCH + 6) - x - 6
         buttons += Button(x, bottom - TOUCH, width, TOUCH, text("common.next"), skin = Skins.MAIN) { next() }
         val half = (width - 4) / 2
         buttons += Button(x, bottom - 2 * TOUCH - 6, half, TOUCH, text("story.log"), skin = Skins.TAPE) {
@@ -58,9 +60,12 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     }
 
     private fun prepare() {
-        pieces = paragraphs(spoken(app, line), Font.STORY, tapeWidth - 2 * MARGIN - view.safeLeft, LINES)
+        val height = LINES * Font.STORY.height + 24
+        subtitleTop = view.height - height - 6
+        subtitleLeft = view.leftFor(subtitleTop, height) + 6
+        pieces = paragraphs(spoken(app, line), Font.STORY, tapeWidth - 2 * MARGIN + 6 - subtitleLeft, LINES)
         piece = piece.coerceAtMost(pieces.size - 1)
-        place = Paragraph(text(line.shot.place), Font.SMALL, view.width - view.safeRight - tapeWidth - 12)
+        place = Paragraph(text(line.shot.place), Font.SMALL, view.rightFor(0, LABEL) - tapeWidth - 12)
         speakerName = text(line.speaker.key)
     }
 
@@ -183,8 +188,8 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
 
     private fun subtitle(raster: Raster) {
         val height = LINES * words.lineHeight + 24
-        val top = view.height - height - 6
-        val left = view.safeLeft + 6
+        val top = subtitleTop
+        val left = subtitleLeft
         raster.shadeRect(left, top, tapeWidth - left - 6, height, Palette.INK, 214)
         val color = colorOf(line.speaker)
         raster.fillRect(left, top, 3, height, color)
@@ -211,6 +216,9 @@ class StoryScreen(app: App, private val scene: Scene) : Screen(app) {
     companion object {
         private const val MARGIN = 18
         private const val LINES = 3
+
+        /** Rows for the date, the place and the counter. */
+        private const val LABEL = 90
 
         fun colorOf(speaker: Speaker): Int = when (speaker) {
             Speaker.YLVA -> Palette.SODIUM

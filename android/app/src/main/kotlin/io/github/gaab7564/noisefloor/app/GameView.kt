@@ -12,6 +12,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowInsets
 import io.github.gaab7564.noisefloor.ui.App
+import io.github.gaab7564.noisefloor.ui.Hole
 import io.github.gaab7564.noisefloor.ui.Touch
 import io.github.gaab7564.noisefloor.ui.Viewport
 
@@ -26,8 +27,11 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
 
     private var isResumed = false
     private var hasSurface = false
+
+    /** What the system says about the camera: how much it takes on each side, and the shape of every hole. */
     private var cutoutLeft = 0
     private var cutoutRight = 0
+    private var cutouts: List<Rect> = emptyList()
 
     private var bitmap: Bitmap? = null
     private var opaque = IntArray(0)
@@ -74,15 +78,27 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
     /** The camera hole changes side when the phone is turned around. */
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         if (Build.VERSION.SDK_INT >= 28) {
-            cutoutLeft = insets.displayCutout?.safeInsetLeft ?: 0
-            cutoutRight = insets.displayCutout?.safeInsetRight ?: 0
+            val cutout = insets.displayCutout
+            cutoutLeft = cutout?.safeInsetLeft ?: 0
+            cutoutRight = cutout?.safeInsetRight ?: 0
+            cutouts = cutout?.boundingRects.orEmpty()
             if (hasSurface) fit()
         }
         return super.onApplyWindowInsets(insets)
     }
 
+    /**
+     * The holes on the short sides. One in the middle of a long side takes no room from the controls. If the
+     * system does not say how high a hole is, the whole side is kept free.
+     */
+    private fun holes(): List<Hole> {
+        val onLeft = cutouts.filter { it.right <= cutoutLeft }.ifEmpty { listOf(Rect(0, 0, cutoutLeft, height)) }
+        val onRight = cutouts.filter { it.left >= width - cutoutRight }.ifEmpty { listOf(Rect(width - cutoutRight, 0, width, height)) }
+        return (onLeft + onRight).filter { !it.isEmpty }.map { Hole(it.left, it.top, it.right, it.bottom) }
+    }
+
     private fun fit() {
-        val view = Viewport.of(width, height, cutoutLeft, cutoutRight)
+        val view = Viewport.of(width, height, holes())
         game.resize(view)
         bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         opaque = IntArray(view.width * view.height)

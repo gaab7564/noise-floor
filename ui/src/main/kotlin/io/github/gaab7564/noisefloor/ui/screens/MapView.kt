@@ -14,6 +14,7 @@ import io.github.gaab7564.noisefloor.core.sim.ThermalCamera
 import io.github.gaab7564.noisefloor.core.world.Barrier
 import io.github.gaab7564.noisefloor.core.world.Material
 import io.github.gaab7564.noisefloor.core.world.RoomStyle
+import io.github.gaab7564.noisefloor.ui.Viewport
 import io.github.gaab7564.noisefloor.ui.gfx.Font
 import io.github.gaab7564.noisefloor.ui.gfx.Icon
 import io.github.gaab7564.noisefloor.ui.gfx.Icons
@@ -64,6 +65,10 @@ class MapView(private val mission: Mission, x: Int, y: Int, w: Int, h: Int, priv
     fun contains(px: Int, py: Int): Boolean = px in left - BORDER until left + width + BORDER && py in top - BORDER until top + height + BORDER
 
     fun draw(raster: Raster) = raster.blit(paper, 0, 0, paper.width, paper.height, left - BORDER, top - BORDER)
+
+    private fun isCovered(view: Viewport): Boolean =
+        view.leftFor(top - BORDER, paper.height) > maxOf(0, left - BORDER) ||
+            view.rightFor(top - BORDER, paper.height) < minOf(view.width, left + width + BORDER)
 
     private fun paintRooms() {
         for (room in building.rooms) {
@@ -274,8 +279,16 @@ class MapView(private val mission: Mission, x: Int, y: Int, w: Int, h: Int, priv
         if (clock % 1f < 0.5f) raster.frame(x - 5, floor - tall - 3, 11, tall + 5, Palette.LAMP)
     }
 
-    private companion object {
+    companion object {
         /** Room around the plan for the labels under the ground floor. */
-        const val BORDER = 12
+        private const val BORDER = 12
+
+        /** A map as wide as its area, unless the camera covers a part of the building: then it goes beside it. */
+        fun fitting(mission: Mission, view: Viewport, x: Int, y: Int, w: Int, h: Int, startLabel: String, exitLabel: String): MapView {
+            val wide = MapView(mission, x, y, w, h, startLabel, exitLabel)
+            if (!wide.isCovered(view)) return wide
+            val left = maxOf(x, view.leftFor(y, h))
+            return MapView(mission, left, y, minOf(x + w, view.rightFor(y, h)) - left, h, startLabel, exitLabel)
+        }
     }
 }

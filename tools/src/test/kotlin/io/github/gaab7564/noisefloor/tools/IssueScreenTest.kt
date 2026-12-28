@@ -4,7 +4,6 @@ import io.github.gaab7564.noisefloor.core.issue.IssueReport
 import io.github.gaab7564.noisefloor.core.text.Language
 import io.github.gaab7564.noisefloor.ui.App
 import io.github.gaab7564.noisefloor.ui.Touch
-import io.github.gaab7564.noisefloor.ui.Viewport
 import io.github.gaab7564.noisefloor.ui.gfx.Raster
 import io.github.gaab7564.noisefloor.ui.screens.IssueScreen
 import io.github.gaab7564.noisefloor.ui.screens.TitleScreen
@@ -17,7 +16,7 @@ import kotlin.test.assertTrue
 class IssueScreenTest {
     private val platform = FakePlatform()
     private val app = App(platform).also {
-        it.resize(Viewport.of(3040, 1440, cutoutLeft = 150))
+        it.resize(Screens.HOLE_LEFT)
         it.profile.restart()
         it.profile.startMission(4)
         it.title()
@@ -90,7 +89,7 @@ class IssueScreenTest {
     fun `everything fits in every language and on every screen`() {
         val inspector = Inspector()
         val typed = listOf("", "W".repeat(1000), "word ".repeat(200), "日".repeat(1000), "\n".repeat(998) + "x", "è\n".repeat(400))
-        for (language in Language.entries) for (viewport in VIEWPORTS) for (isPlaying in listOf(true, false)) {
+        for (language in Language.entries) for (viewport in Screens.ALL) for (isPlaying in listOf(true, false)) {
             val platform = FakePlatform(model = "A phone with quite a long name 5G (2026)")
             val app = App(platform)
             app.resize(viewport)
@@ -128,11 +127,5 @@ class IssueScreenTest {
         raster.onText = { text, _, _, _, _, _ -> lines += text.toString() }
         app.top.draw(raster)
         return lines.joinToString("\n")
-    }
-
-    private companion object {
-        val VIEWPORTS = listOf(
-            Viewport.of(3040, 1440, cutoutLeft = 150), Viewport.of(2340, 1080, cutoutRight = 120), Viewport.of(1280, 720), Viewport.of(2560, 1600),
-        )
     }
 }

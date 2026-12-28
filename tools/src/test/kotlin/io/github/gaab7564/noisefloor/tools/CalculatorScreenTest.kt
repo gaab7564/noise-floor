@@ -15,7 +15,7 @@ class CalculatorScreenTest {
     private val app = App(FakePlatform())
     private val robot = Robot(app)
 
-    private fun open(viewport: Viewport = Viewport.of(3040, 1440, cutoutLeft = 170), language: Language = Language.ENGLISH) {
+    private fun open(viewport: Viewport = Screens.HOLE_LEFT, language: Language = Language.ENGLISH) {
         app.resize(viewport)
         app.changeLanguage(language)
         app.newGame()
@@ -40,7 +40,7 @@ class CalculatorScreenTest {
     @Test
     fun `a number with too many digits stays inside the calculator`() {
         val inspector = Inspector()
-        for (language in Language.entries) for (viewport in listOf(Viewport.of(3040, 1440, cutoutLeft = 170), Viewport.of(1280, 720))) {
+        for (language in Language.entries) for (viewport in listOf(Screens.HOLE_LEFT, Screens.SMALLEST)) {
             open(viewport, language)
             for (sum in listOf("10^(100", "9^9^3", "0−10^(100", "10^(0−300", "1÷3÷10^(200", "123456789×987654321")) {
                 sum.forEach { type(it.toString()) }
@@ -67,7 +67,7 @@ class CalculatorScreenTest {
     /** The longest symbols, units and numbers of all the laws. */
     @Test
     fun `long numbers fit in the fields of every law`() {
-        for (viewport in listOf(Viewport.of(3040, 1440, cutoutLeft = 170), Viewport.of(1280, 720))) {
+        for (viewport in listOf(Screens.HOLE_LEFT, Screens.SMALLEST)) {
             open(viewport)
             val number = "−123456789012345"
             for (law in Formulas.ALL.filter { law -> Manual.pagesFor(10).any { it.id == law.page } }) {

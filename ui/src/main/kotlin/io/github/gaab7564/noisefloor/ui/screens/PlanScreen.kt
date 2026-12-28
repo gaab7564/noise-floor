@@ -45,6 +45,8 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
         private set
     private lateinit var sheets: Sheets
     private var statusY = 0
+    private var statusX = 0
+    private var readoutX = 0
     private var mapRight = 0
 
     private var tool = Tool.MOVE
@@ -74,20 +76,24 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
 
     override fun layout() {
         app.music(Track.PLAN)
-        val left = view.safeLeft
-        val right = view.width - view.safeRight
         val actionsY = view.height - TOUCH
         val timelineY = actionsY - TOUCH - 1
         statusY = timelineY - 16
-        mapRight = right - TOOLBAR
+        val toolsRight = view.rightFor(0, timelineY)
+        mapRight = toolsRight - TOOLBAR
 
-        map = MapView(mission, left, 14, mapRight - left, statusY - 14, text("start.label"), text("exit.label"))
-        timeline = Timeline(left, timelineY, right - left, TOUCH + 1, mission.timeLimit, mission.events)
+        map = MapView.fitting(mission, view, 0, MAP_TOP, mapRight, statusY - MAP_TOP, text("start.label"), text("exit.label"))
+        val timelineLeft = view.leftFor(timelineY, TOUCH + 1)
+        timeline = Timeline(timelineLeft, timelineY, view.rightFor(timelineY, TOUCH + 1) - timelineLeft, TOUCH + 1, mission.timeLimit, mission.events)
+        readoutX = view.leftFor(0, MAP_TOP) + 4
+        statusX = view.leftFor(statusY, Font.SMALL.height) + 4
         sheets = Sheets(mission, app.texts)
         hasNewPages = Manual.pagesFor(mission.number).any { it.id !in app.profile.pagesRead }
         sheet = null
 
-        layoutTools(right, timelineY - 1)
+        layoutTools(toolsRight, timelineY - 1)
+        val left = view.leftFor(actionsY, TOUCH)
+        val right = view.rightFor(actionsY, TOUCH)
         if (tool == Tool.COMPASS) layoutCompass(left, right, actionsY) else layoutActions(left, right, actionsY)
         timeline.reveal(cursor)
         refresh()
@@ -316,9 +322,10 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
     private fun inspect(x: Double, y: Double, pixel: Int) {
         val found = sheets.at(x, y) ?: return
         hasInspected = true
-        sheet = SheetPanel(found, mapRight - view.safeLeft - 8)
+        val left = view.leftFor(MAP_TOP, statusY - MAP_TOP)
+        sheet = SheetPanel(found, mapRight - left - 8)
         val room = mapRight - sheet!!.width - 4
-        sheetX = if (pixel > (view.safeLeft + mapRight) / 2) view.safeLeft + 4 else room
+        sheetX = if (pixel > (left + mapRight) / 2) left + 4 else room
         refresh()
     }
 
@@ -481,7 +488,7 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
             if (stride?.act == Act.TRANSMIT) "P " + milliwatts(stride.setting) else "L₁ " + loudness(stride?.act),
             "x ${metres(state.cell)}",
         )
-        val room = (mapRight - view.safeLeft - 4) / Font.SMALL.advance
+        val room = (mapRight - readoutX) / Font.SMALL.advance
         return pieces.reduce { line, piece -> if (line.length + 2 + piece.length <= room) "$line  $piece" else line }
     }
 
@@ -498,7 +505,7 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
         for (index in draft.notes.indices) drawNote(raster, draft.notes[index])
         drawRuler(raster)
         map.drawRunner(raster, editor.plan.timeline[cursor].cell, app.clock)
-        Font.SMALL.draw(raster, readout, view.safeLeft + 4, 1, Palette.LAMP)
+        Font.SMALL.draw(raster, readout, readoutX, 1, Palette.LAMP)
 
         val showCaret = editor.selected < 0 && editor.caret < editor.steps.size
         timeline.draw(
@@ -506,7 +513,7 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
             if (showCaret) editor.plan.starts[editor.caret] else -1, cursor,
         )
         val line = if (messageFor > 0f) message else status
-        Font.SMALL.draw(raster, line, view.safeLeft + 4, statusY + 1, if (messageFor > 0f) Palette.SODIUM else Palette.GLOW)
+        Font.SMALL.draw(raster, line, statusX, statusY + 1, if (messageFor > 0f) Palette.SODIUM else Palette.GLOW)
     }
 
     override fun paintOver(raster: Raster) {
@@ -516,8 +523,8 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
     }
 
     private fun drawCircles(raster: Raster) {
-        raster.window(view.safeLeft, 14, mapRight - view.safeLeft, statusY - 14)
-        raster.shift(-view.safeLeft, -14)
+        raster.window(0, MAP_TOP, mapRight, statusY - MAP_TOP)
+        raster.shift(0, -MAP_TOP)
         for (index in draft.circles.indices) {
             val drawn = draft.circles[index]
             val x = map.pixelX(drawn.x)
@@ -551,6 +558,9 @@ class PlanScreen(app: App, private val mission: Mission) : Screen(app) {
 
     private companion object {
         const val TOOLBAR = 90
+
+        /** Rows for the numbers above the map. */
+        const val MAP_TOP = 14
         const val TAP_SLOP = 5
         const val MAX_CIRCLES = 10
         const val NOTE_LENGTH = 12

@@ -56,14 +56,20 @@ class FinaleScreen(app: App) : Screen(app) {
 
     private val words get() = pieces[piece]
     private val isTyped get() = shown >= words.text.length
-    private val textWidth get() = view.safeWidth - 2 * MARGIN - BUTTON - 24
+    private val textWidth get() = subtitleRight - subtitleLeft - 2 * MARGIN - BUTTON - 24
+
+    // The box of the words, and where the camera leaves room for it.
+    private val subtitleHeight get() = LINES * Font.STORY.height + 24
+    private val subtitleTop get() = view.height - subtitleHeight - 6
+    private val subtitleLeft get() = view.leftFor(subtitleTop, subtitleHeight + 6)
+    private val subtitleRight get() = view.rightFor(subtitleTop, subtitleHeight + 6)
 
     override fun layout() {
         app.music(if (part == Part.GROUND) Track.STORY else Track.TITLE)
         opening = FinaleOpening(view.width, view.height, Daylight.height(minute))
         closing = FinaleClosing(view.width, view.height, ending.isLeaving)
         instruments = Instruments(app, minute, ending.isLeaving)
-        val right = view.width - view.safeRight - 8
+        val right = subtitleRight - 8
         if (part == Part.PAGE) {
             credits = listOf(app.texts.format("finale.plan", app.profile.callsign), text("finale.credits"))
             buttons += Button(right - 130, view.height - TOUCH - 10, 130, TOUCH, text("menu.quit"), skin = Skins.TAPE) { app.finish() }
@@ -119,6 +125,8 @@ class FinaleScreen(app: App) : Screen(app) {
         return true
     }
 
+    private val instrumentsLeft get() = view.leftFor(0, INSTRUMENTS) + 10
+
     override fun paint(raster: Raster) {
         when (part) {
             Part.GROUND -> opening.ground(raster, app.clock)
@@ -130,16 +138,16 @@ class FinaleScreen(app: App) : Screen(app) {
             lastPage(raster)
             return
         }
-        if (hasNumbers) instruments.draw(raster, view.safeLeft + 10, 10, part.ordinal, elapsed, FLIGHT_SECONDS)
+        if (hasNumbers) instruments.draw(raster, instrumentsLeft, 10, part.ordinal, elapsed, FLIGHT_SECONDS)
         subtitle(raster)
     }
 
     private fun subtitle(raster: Raster) {
-        val height = LINES * words.lineHeight + 24
-        val top = view.height - height - 6
-        val left = view.safeLeft + 6
+        val height = subtitleHeight
+        val top = subtitleTop
+        val left = subtitleLeft + 6
         val color = StoryScreen.colorOf(lines[index].speaker)
-        raster.shadeRect(left, top, view.width - view.safeRight - left - 4, height, Palette.INK, 200)
+        raster.shadeRect(left, top, subtitleRight - left - 4, height, Palette.INK, 200)
         raster.fillRect(left, top, 3, height, color)
         Font.SMALL.draw(raster, text(lines[index].speaker.key), left + 10, top + 4, color)
         words.draw(raster, left + 10, top + 19, Palette.CREAM, shown.toInt())
@@ -156,6 +164,9 @@ class FinaleScreen(app: App) : Screen(app) {
     private companion object {
         const val MARGIN = 14
         const val LINES = 3
+
+        /** Rows for the numbers of the flight. */
+        const val INSTRUMENTS = 100
 
         /** Width of the button. */
         const val BUTTON = 84

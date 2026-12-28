@@ -24,8 +24,9 @@ class BriefingScreen(app: App, private val mission: Mission) : Screen(app) {
     /** Height of the two limits at the bottom. */
     private var limitsHeight = 0
 
-    private val left get() = view.safeLeft + 14
-    private val contentWidth get() = view.safeWidth - 28
+    /** Margins of the words. The map finds its own way around the camera. */
+    private val left get() = view.safeLeft + MARGIN
+    private val contentWidth get() = view.safeWidth - 2 * MARGIN
 
     override fun layout() {
         app.music(Track.STORY)
@@ -38,7 +39,9 @@ class BriefingScreen(app: App, private val mission: Mission) : Screen(app) {
         battery = Paragraph(app.texts.format("briefing.battery.value", app.texts.number(mission.battery / 1000.0, 1)), Font.SMALL, half)
         limitsHeight = 14 + maxOf(time.height, battery.height, TOUCH - 8) + 6
         val top = TOP + goal.height + 4
-        map = MapView(mission, left, top, contentWidth, view.height - top - limitsHeight - 4, text("start.label"), text("exit.label"))
+        map = MapView.fitting(
+            mission, view, MARGIN, top, view.width - 2 * MARGIN, view.height - top - limitsHeight - 4, text("start.label"), text("exit.label"),
+        )
         buttons += Button(left + contentWidth - 116, view.height - TOUCH - 10, 116, TOUCH, text("briefing.plan"), skin = Skins.MAIN) {
             app.startPlanning()
         }
@@ -64,5 +67,6 @@ class BriefingScreen(app: App, private val mission: Mission) : Screen(app) {
 
     private companion object {
         const val TOP = 44
+        const val MARGIN = 14
     }
 }
