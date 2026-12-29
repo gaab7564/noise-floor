@@ -1,5 +1,10 @@
 # Rules for Claude Code
 
+## The owner's words
+
+The section "Why this game exists" in `README.md` contains the owner's own words. Do not change it in any way
+without asking the owner first.
+
 ## Reports on GitHub
 
 - Work only on open issues that have the label `accepted`. Only the owner, `gaab7564`, adds that label. Never add
